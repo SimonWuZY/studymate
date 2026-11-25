@@ -1,56 +1,109 @@
-# 小芽学习 · Study App Demo
+# 小芽学习 · StudyMate
 
-根据 `PLAN.md` 实现的 P0 交互 demo，面向小学/初中学习者，用任务、错题与正向奖励形成学习闭环。
+面向**家长与老师**的单学生学习管理应用，围绕“规划学习 → 追踪完成 → 收集错题 → 安排复习”形成一站式闭环。当前产品只聚焦自己的妹妹，但数据模型支持多个受信任账号通过孩子 UUID 连接同一学习空间。
 
-## 已实现
+## 核心页面
 
-- **今日任务**：查看学习进度、连续打卡天数，完成任务后获得成长值。
-- **错题本**：按科目和掌握状态筛选，通过相册或相机上传题目，标记掌握后获得成长值。
-- **奖励兑换**：使用成长值兑换家庭奖励，查看积分流水。
-- **本地持久化**：数据保存在设备上，刷新或重启后仍然保留；奖励页支持重置演示数据。
-- **多端预览**：支持 iOS、Android 和 Web。
+- **今日**：手动增删改当天任务、完成／恢复任务、从具体任务拍照记错，并查看进度与剩余时间。
+- **规划**：月历手动排期；本地规则 Agent 按章节和题量生成预览，批量写入月历，并加入错题第 1／3／7 天回顾。
+- **错题**：按科目与掌握状态筛选，保存原题照片、来源任务、错因和复习状态；预留受保护的相似题服务接口。
+- **我的**：手机号账号、孩子创建／UUID 绑定、切换孩子、重新同步和退出登录。
 
-当前版本是可交互的前端 demo，不包含登录、Supabase 同步、远程通知和 OCR。示例数据仅用于体验，奖励记录不会发送给其他人。
+## 本机与云端两种模式
 
-## 技术栈
+### 本机模式
 
-Expo · React Native · Expo Router · TypeScript · Zustand · AsyncStorage · Expo Image Picker
+`.env` 中不填写 `EXPO_PUBLIC_API_URL` 即可使用。任务、错题和照片引用由 Zustand＋AsyncStorage 保存在当前设备，无需账号，不会跨设备同步。
 
-## 本地运行
+### 云端模式
 
-推荐使用 Node.js 22 LTS。
+配置独立 Hono API 后，应用会强制经过以下流程：
+
+1. 手机号＋密码注册，短信验证码验证手机号。
+2. 手机号＋密码登录，安全保存访问令牌与刷新令牌。
+3. 创建孩子，或输入孩子 UUID 绑定已有学习空间。
+4. 每次任务、规划、错题和照片请求都验证当前账号与孩子的绑定关系。
+
+同一孩子可被多个家长／老师绑定，所有绑定账号看到相同的任务和错题。**只把 UUID 分享给可信任的人**；当前按产品要求，持有 UUID 即可发起绑定，后续访问则必须携带有效登录令牌并通过绑定检查。
+
+密码由 Supabase Auth 托管，业务数据库不保存密码。错题照片进入私有 Storage，客户端只获取短时签名 URL；Supabase service role 和数据库密码绝不进入 Expo。
+
+## 技术栈与结构
+
+前端：Expo · React Native · Expo Router · TypeScript · Zustand · AsyncStorage · Expo Image Picker · Expo Crypto
+
+后端：Hono · TypeScript · Vercel Functions · Supabase Auth / Postgres / Storage
+
+```text
+app/(tabs)/               今日、规划、错题、我的
+app/child-setup.tsx       创建孩子／UUID 绑定
+src/components/           登录、孩子绑定、任务、错题与 Agent 弹窗
+src/store/                认证状态、学习状态、本机持久化
+src/services/api.ts       云端 API、令牌刷新、私有图片上传
+src/services/planner.ts   本地规则规划 Agent
+server/src/routes/        认证与孩子业务路由
+server/src/services/      Supabase 适配层
+server/migrations/        数据表、RLS 与私有图片桶
+server/tests/             接口与权限测试
+```
+
+## 启动前端
+
+推荐 Node.js 22 LTS。
 
 ```bash
 npm install
-npx expo start
+cp .env.example .env
+npm run dev
 ```
 
-启动后按 `i` 打开 iOS 模拟器、按 `a` 打开 Android 模拟器，或使用 Expo Go 扫码。也可以直接运行：
+Web 预览：
 
 ```bash
-npm run ios
-npm run android
-npm run web
+npm run dev -- --web --port 7100
 ```
 
-## 常用检查
+也可运行 `npm run ios` 或 `npm run android`。Web 支持选择相册图片，直接拍照需在真机使用。
+
+## 启动云端后端
 
 ```bash
-npx tsc --noEmit
+cd server
+npm install
+cp .env.example .env
+# 填写 Supabase 服务端环境变量
+npm run dev
+```
+
+后端默认地址为 `http://localhost:3001`。然后在项目根目录 `.env` 设置：
+
+```bash
+EXPO_PUBLIC_API_URL=http://localhost:3001
+```
+
+重启 Expo 后会显示登录页。Supabase 项目创建、短信服务商、SQL 迁移和 Vercel 部署的完整步骤见 `server/README.md`。
+
+## 检查
+
+```bash
+npm run typecheck
 npm run lint
 npx expo export --platform web
+
+cd server
+npm run check
 ```
 
-## 推送到 GitHub
+## 相似题服务约定
 
-仓库已完成本地初始提交。创建一个新的空 GitHub 仓库后，将下面的地址替换成你的仓库地址：
+云端模式调用 `POST /v1/children/:childId/similar-questions`，本机模式使用 `EXPO_PUBLIC_SIMILAR_QUESTION_API_URL`。当前未配置真实检索／模型供应商时会明确返回 501，不伪造联网结果。
 
-```bash
-git remote add origin git@github.com:你的用户名/study-app.git
-git branch -M main
-git push -u origin main
+真实服务应返回：
+
+```json
+{
+  "questions": [
+    { "title": "相似题内容", "explanation": "可选解析", "sourceUrl": "可选来源" }
+  ]
+}
 ```
-
-## 后续接入
-
-`.env.example` 已预留 Supabase 公共配置项。接入时复制为 `.env` 并填写；`.env` 已被 Git 忽略，不要提交真实密钥。详细产品与技术规划见 `PLAN.md`。
