@@ -19,6 +19,7 @@ export const subjectColors: Record<Subject, { background: string; text: string }
   语文: { background: '#F9E9E4', text: '#A65E4A' },
   数学: { background: '#E6EEF8', text: '#4B6F9C' },
   英语: { background: '#EEE8F7', text: '#765D9B' },
+  其他: { background: '#EDF0EB', text: '#647067' },
 };
 
 export const shadow = {

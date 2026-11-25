@@ -1,364 +1,203 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PageHeader } from '../../src/components/PageHeader';
+import { QuestionFormModal } from '../../src/components/QuestionFormModal';
 import { Screen } from '../../src/components/Screen';
-import { SubjectBadge } from '../../src/components/SubjectBadge';
-import { colors, shadow } from '../../src/constants/theme';
+import { StudyTaskCard } from '../../src/components/StudyTaskCard';
+import { TaskEditorModal } from '../../src/components/TaskEditorModal';
+import { colors } from '../../src/constants/theme';
 import { useStudyStore } from '../../src/store/useStudyStore';
-
-const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+import { Task } from '../../src/types';
+import { fullDateLabel, toDateKey } from '../../src/utils/date';
 
 export default function TodayScreen() {
-  const { tasks, points, streak, completeTask } = useStudyStore();
+  const { tasks, toggleTask } = useStudyStore();
   const [message, setMessage] = useState('');
-  const completed = tasks.filter((task) => task.completed).length;
-  const progress = tasks.length ? completed / tasks.length : 0;
-  const now = new Date();
-  const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
+  const [editorVisible, setEditorVisible] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [mistakeTask, setMistakeTask] = useState<Task | null>(null);
+  const today = toDateKey(new Date());
+  const todayTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => task.date === today)
+        .sort((a, b) => Number(a.completed) - Number(b.completed)),
+    [tasks, today],
+  );
+  const completed = todayTasks.filter((task) => task.completed).length;
+  const remainingMinutes = todayTasks
+    .filter((task) => !task.completed)
+    .reduce((total, task) => total + task.estimatedMinutes, 0);
+  const progress = todayTasks.length ? completed / todayTasks.length : 0;
+  const pendingMistakes = useStudyStore((state) => state.questions).filter(
+    (question) => !question.mastered,
+  ).length;
 
-  const handleComplete = (taskId: string, title: string) => {
-    completeTask(taskId);
-    setMessage(`太棒了！「${title}」已打卡`);
+  const openEditor = (task?: Task) => {
+    setEditingTask(task ?? null);
+    setEditorVisible(true);
   };
 
   return (
     <Screen>
       <PageHeader
-        eyebrow={dateLabel}
-        title="今天，继续发芽"
-        subtitle="把每一件小事做好，就是很大的进步。"
+        eyebrow={fullDateLabel(today)}
+        title="今日学习安排"
+        subtitle="家长或老师统一规划，清晰追踪每一项进度。"
         action={
-          <View style={styles.avatar}>
-            <Ionicons name="leaf" size={25} color={colors.primaryDark} />
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="添加今日任务"
+            onPress={() => openEditor()}
+            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="add" size={27} color={colors.white} />
+          </Pressable>
         }
       />
 
       <View style={styles.hero}>
         <View style={styles.heroTop}>
           <View>
-            <Text style={styles.heroLabel}>今日学习进度</Text>
+            <Text style={styles.heroLabel}>今日完成进度</Text>
             <Text style={styles.heroCount}>
               {completed}
-              <Text style={styles.heroTotal}> / {tasks.length} 项</Text>
+              <Text style={styles.heroTotal}> / {todayTasks.length} 项</Text>
             </Text>
           </View>
-          <View style={styles.streakPill}>
-            <Ionicons name="flame" size={17} color="#F7C45C" />
-            <Text style={styles.streakText}>连续 {streak} 天</Text>
+          <View style={styles.rolePill}>
+            <Ionicons name="people-outline" size={16} color="#F5E7C4" />
+            <Text style={styles.roleText}>家长 / 老师端</Text>
           </View>
         </View>
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${Math.max(progress * 100, 3)}%` }]} />
+          <View style={[styles.progressFill, { width: `${Math.max(progress * 100, 2)}%` }]} />
         </View>
-        <Text style={styles.heroHint}>
-          {completed === tasks.length
-            ? '今日任务全部完成，好好休息吧！'
-            : `再完成 ${tasks.length - completed} 项，就能收下今日全部成长`}
-        </Text>
-        <View style={styles.heroBubbleOne} />
-        <View style={styles.heroBubbleTwo} />
+        <View style={styles.heroStats}>
+          <View style={styles.heroStat}>
+            <Ionicons name="time-outline" size={17} color="#D8E6DC" />
+            <Text style={styles.heroStatText}>剩余约 {remainingMinutes} 分钟</Text>
+          </View>
+          <View style={styles.heroStat}>
+            <Ionicons name="bookmark-outline" size={17} color="#D8E6DC" />
+            <Text style={styles.heroStatText}>{pendingMistakes} 道待复习错题</Text>
+          </View>
+        </View>
       </View>
 
       {message ? (
-        <View style={styles.successBanner}>
-          <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
-          <Text style={styles.successText}>{message}</Text>
-          <Pressable onPress={() => setMessage('')} hitSlop={8}>
+        <View style={styles.message}>
+          <Ionicons name="checkmark-circle" size={19} color={colors.primary} />
+          <Text style={styles.messageText}>{message}</Text>
+          <Pressable accessibilityLabel="关闭提示" onPress={() => setMessage('')} hitSlop={8}>
             <Ionicons name="close" size={18} color={colors.primary} />
           </Pressable>
         </View>
       ) : null}
 
       <View style={styles.sectionHeading}>
-        <Text style={styles.sectionTitle}>今日任务</Text>
-        <View style={styles.pointsPill}>
-          <Ionicons name="sparkles" size={14} color="#9B6C16" />
-          <Text style={styles.pointsText}>{points} 成长值</Text>
+        <View>
+          <Text style={styles.sectionTitle}>今日计划</Text>
+          <Text style={styles.sectionHint}>完成任务，或在对应任务下拍照记错</Text>
         </View>
+        <Pressable onPress={() => openEditor()} style={styles.textButton}>
+          <Ionicons name="add-circle-outline" size={17} color={colors.primary} />
+          <Text style={styles.textButtonLabel}>添加</Text>
+        </Pressable>
       </View>
 
       <View style={styles.taskList}>
-        {tasks.map((task) => (
-          <Pressable
+        {todayTasks.map((task) => (
+          <StudyTaskCard
             key={task.id}
-            accessibilityRole="button"
-            accessibilityLabel={task.completed ? `${task.title}，已完成` : `打卡：${task.title}`}
-            disabled={task.completed}
-            onPress={() => handleComplete(task.id, task.title)}
-            style={({ pressed }) => [
-              styles.taskCard,
-              task.completed && styles.taskCompleted,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.taskTop}>
-              <SubjectBadge subject={task.subject} />
-              <Text style={styles.taskPoints}>+{task.points} 成长值</Text>
-            </View>
-            <Text style={[styles.taskTitle, task.completed && styles.completedText]}>
-              {task.title}
-            </Text>
-            <Text style={styles.taskDetail}>{task.detail}</Text>
-            <View style={styles.taskFooter}>
-              <Text style={styles.taskAction}>
-                {task.completed ? '已完成，做得真棒' : '完成后，点这里打卡'}
-              </Text>
-              <View style={[styles.checkButton, task.completed && styles.checkButtonDone]}>
-                <Ionicons
-                  name={task.completed ? 'checkmark' : 'arrow-forward'}
-                  size={18}
-                  color={task.completed ? colors.white : colors.primary}
-                />
-              </View>
-            </View>
-          </Pressable>
+            task={task}
+            onToggle={async () => {
+              try {
+                await toggleTask(task.id);
+                setMessage(task.completed ? '任务已恢复为待完成。' : `已完成「${task.title}」。`);
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : '任务状态同步失败。');
+              }
+            }}
+            onEdit={() => openEditor(task)}
+            onRecordMistake={() => setMistakeTask(task)}
+          />
         ))}
+        {!todayTasks.length ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="calendar-outline" size={34} color={colors.primary} />
+            <Text style={styles.emptyTitle}>今天还没有学习计划</Text>
+            <Text style={styles.emptyText}>手动添加任务，或到规划页让 Agent 安排整月计划。</Text>
+            <Pressable onPress={() => openEditor()} style={styles.emptyButton}>
+              <Text style={styles.emptyButtonText}>安排第一项任务</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.tipCard}>
         <View style={styles.tipIcon}>
-          <Ionicons name="bulb-outline" size={21} color="#946718" />
+          <Ionicons name="camera-outline" size={21} color="#805D20" />
         </View>
         <View style={styles.tipCopy}>
-          <Text style={styles.tipTitle}>小芽加油站</Text>
-          <Text style={styles.tipText}>不和别人比速度，只和昨天的自己比进步。</Text>
+          <Text style={styles.tipTitle}>错题会进入下一次规划</Text>
+          <Text style={styles.tipText}>在任务下点击“记错题”保存照片，Agent 会结合错题安排后续回顾。</Text>
         </View>
       </View>
+
+      {editorVisible ? (
+        <TaskEditorModal
+          visible
+          date={today}
+          task={editingTask}
+          onClose={() => setEditorVisible(false)}
+          onSaved={setMessage}
+        />
+      ) : null}
+      {mistakeTask ? (
+        <QuestionFormModal
+          visible
+          task={mistakeTask}
+          onClose={() => setMistakeTask(null)}
+          onSaved={setMessage}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 17,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '8deg' }],
-  },
-  hero: {
-    overflow: 'hidden',
-    borderRadius: 25,
-    padding: 22,
-    backgroundColor: colors.primaryDark,
-    gap: 16,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    zIndex: 1,
-  },
-  heroLabel: {
-    color: '#D8E6DC',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  heroCount: {
-    marginTop: 5,
-    color: colors.white,
-    fontSize: 36,
-    fontWeight: '800',
-  },
-  heroTotal: {
-    color: '#B9CCBF',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  streakPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#3A5C47',
-  },
-  streakText: {
-    color: '#F5E7C4',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  progressTrack: {
-    height: 8,
-    overflow: 'hidden',
-    borderRadius: 6,
-    backgroundColor: '#456552',
-    zIndex: 1,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 6,
-    backgroundColor: '#F3C668',
-  },
-  heroHint: {
-    color: '#C8D8CD',
-    fontSize: 12,
-    lineHeight: 18,
-    zIndex: 1,
-  },
-  heroBubbleOne: {
-    position: 'absolute',
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: '#385A46',
-    right: -72,
-    bottom: -100,
-  },
-  heroBubbleTwo: {
-    position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 1,
-    borderColor: '#496D57',
-    right: 45,
-    top: -48,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    backgroundColor: colors.primaryLight,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  successText: {
-    flex: 1,
-    color: colors.primaryDark,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  sectionHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: -8,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  pointsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.accentLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  pointsText: {
-    color: '#8A631D',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  taskList: {
-    gap: 12,
-  },
-  taskCard: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    padding: 17,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow,
-  },
-  taskCompleted: {
-    backgroundColor: '#F7F9F6',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  pressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.99 }],
-  },
-  taskTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  taskPoints: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  taskTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '700',
-    lineHeight: 24,
-  },
-  completedText: {
-    color: colors.muted,
-    textDecorationLine: 'line-through',
-  },
-  taskDetail: {
-    marginTop: 5,
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  taskFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 15,
-    paddingTop: 13,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  taskAction: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  checkButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  checkButtonDone: {
-    backgroundColor: colors.primary,
-  },
-  tipCard: {
-    flexDirection: 'row',
-    gap: 12,
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: colors.accentLight,
-  },
-  tipIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FBE5B5',
-  },
-  tipCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  tipTitle: {
-    color: '#76571F',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  tipText: {
-    color: '#8D7040',
-    fontSize: 12,
-    lineHeight: 18,
-  },
+  addButton: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  pressed: { opacity: 0.7 },
+  hero: { borderRadius: 24, padding: 22, backgroundColor: colors.primaryDark, gap: 17 },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  heroLabel: { color: '#D8E6DC', fontSize: 13, fontWeight: '600' },
+  heroCount: { marginTop: 5, color: colors.white, fontSize: 36, fontWeight: '800' },
+  heroTotal: { color: '#B9CCBF', fontSize: 16, fontWeight: '500' },
+  rolePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, backgroundColor: '#3A5C47' },
+  roleText: { color: '#F5E7C4', fontSize: 11, fontWeight: '700' },
+  progressTrack: { height: 8, overflow: 'hidden', borderRadius: 6, backgroundColor: '#456552' },
+  progressFill: { height: '100%', borderRadius: 6, backgroundColor: '#F3C668' },
+  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  heroStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heroStatText: { color: '#D8E6DC', fontSize: 11 },
+  message: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 14, backgroundColor: colors.primaryLight },
+  messageText: { flex: 1, color: colors.primaryDark, fontSize: 12, lineHeight: 18 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -7 },
+  sectionTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
+  sectionHint: { marginTop: 4, color: colors.muted, fontSize: 11 },
+  textButton: { flexDirection: 'row', alignItems: 'center', gap: 3, padding: 8 },
+  textButtonLabel: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  taskList: { gap: 12 },
+  emptyState: { alignItems: 'center', padding: 28, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, gap: 8 },
+  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  emptyText: { maxWidth: 300, color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: 'center' },
+  emptyButton: { marginTop: 5, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 11, backgroundColor: colors.primary },
+  emptyButtonText: { color: colors.white, fontSize: 12, fontWeight: '700' },
+  tipCard: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, backgroundColor: colors.accentLight },
+  tipIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FBE5B5' },
+  tipCopy: { flex: 1, gap: 3 },
+  tipTitle: { color: '#76571F', fontSize: 13, fontWeight: '800' },
+  tipText: { color: '#8D7040', fontSize: 12, lineHeight: 18 },
 });

@@ -1,628 +1,277 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PageHeader } from '../../src/components/PageHeader';
+import { QuestionFormModal } from '../../src/components/QuestionFormModal';
 import { Screen } from '../../src/components/Screen';
 import { SubjectBadge } from '../../src/components/SubjectBadge';
 import { colors, shadow } from '../../src/constants/theme';
+import { generateSimilarQuestions } from '../../src/services/similarQuestions';
 import { useStudyStore } from '../../src/store/useStudyStore';
-import { Subject } from '../../src/types';
+import { Question, SimilarQuestion, Subject } from '../../src/types';
+import { shortDateLabel, toDateKey } from '../../src/utils/date';
 
-const subjects: ('全部' | Subject)[] = ['全部', '语文', '数学', '英语'];
-const inputSubjects: Subject[] = ['语文', '数学', '英语'];
+const subjects: ('全部' | Subject)[] = ['全部', '语文', '数学', '英语', '其他'];
+type StatusFilter = '待复习' | '已掌握' | '全部';
 
 export default function MistakesScreen() {
-  const { questions, addQuestion, toggleQuestion } = useStudyStore();
+  const { questions, tasks, toggleQuestion } = useStudyStore();
   const [subject, setSubject] = useState<'全部' | Subject>('全部');
-  const [showMastered, setShowMastered] = useState(false);
+  const [status, setStatus] = useState<StatusFilter>('待复习');
   const [modalVisible, setModalVisible] = useState(false);
-  const [title, setTitle] = useState('');
-  const [inputSubject, setInputSubject] = useState<Subject>('数学');
-  const [imageUri, setImageUri] = useState<string>();
   const [message, setMessage] = useState('');
-
+  const [loadingId, setLoadingId] = useState<string>();
+  const [similarResults, setSimilarResults] = useState<Record<string, SimilarQuestion[]>>({});
+  const today = toDateKey(new Date());
+  const pending = questions.filter((question) => !question.mastered);
+  const dueToday = pending.filter((question) => question.nextReviewDate && question.nextReviewDate <= today).length;
   const visibleQuestions = useMemo(
     () =>
       questions.filter(
         (question) =>
           (subject === '全部' || question.subject === subject) &&
-          question.mastered === showMastered,
+          (status === '全部' || (status === '已掌握') === question.mastered),
       ),
-    [questions, subject, showMastered],
+    [questions, subject, status],
   );
 
-  const pickImage = async (useCamera: boolean) => {
-    if (useCamera && Platform.OS === 'web') {
-      Alert.alert('请在手机上拍照', 'Web 预览可以选择相册图片，真机支持直接拍照。');
+  const findSimilar = async (question: Question) => {
+    setLoadingId(question.id);
+    setMessage('');
+    try {
+      const results = await generateSimilarQuestions(question);
+      setSimilarResults((current) => ({ ...current, [question.id]: results }));
+      setMessage(results.length ? `已为「${question.tag}」找到 ${results.length} 道相似题。` : '服务暂未返回相似题。');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '相似题服务暂时不可用。');
+    } finally {
+      setLoadingId(undefined);
+    }
+  };
+
+  const removeQuestion = (question: Question) => {
+    const confirmDelete = async () => {
+      try {
+        await useStudyStore.getState().deleteQuestion(question.id);
+        setMessage('错题已删除，关联回顾任务也已解除。');
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : '错题删除失败。');
+      }
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(`删除“${question.title}”？`)) void confirmDelete();
       return;
     }
-
-    if (useCamera) {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('需要相机权限', '请在系统设置中允许使用相机后再试。');
-        return;
-      }
-    }
-
-    const result = useCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-
-    if (!result.canceled) setImageUri(result.assets[0].uri);
-  };
-
-  const closeModal = () => {
-    setModalVisible(false);
-    setTitle('');
-    setImageUri(undefined);
-    setInputSubject('数学');
-  };
-
-  const submitQuestion = () => {
-    addQuestion({ title, subject: inputSubject, imageUri });
-    closeModal();
-    setShowMastered(false);
-    setSubject('全部');
-    setMessage('新题目已放进错题本，记得找个时间攻克它。');
-  };
-
-  const handleToggle = (id: string, mastered: boolean) => {
-    toggleQuestion(id);
-    if (!mastered) setMessage('又消灭一道错题！30 成长值已到账。');
+    Alert.alert('删除这道错题？', question.title, [
+      { text: '取消', style: 'cancel' },
+      { text: '删除', style: 'destructive', onPress: () => void confirmDelete() },
+    ]);
   };
 
   return (
     <Screen>
       <PageHeader
-        eyebrow="MY QUESTION BOOK"
-        title="错题变身计划"
-        subtitle="错题不是包袱，是下一步要升级的地方。"
+        eyebrow="MISTAKE REVIEW LOOP"
+        title="错题与复习"
+        subtitle="收集原题、追踪掌握状态，并联动后续学习规划。"
         action={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="上传新题目"
-            onPress={() => setModalVisible(true)}
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-          >
-            <Ionicons name="add" size={27} color={colors.white} />
+          <Pressable accessibilityRole="button" accessibilityLabel="拍照新增错题" onPress={() => setModalVisible(true)} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
+            <Ionicons name="camera" size={22} color={colors.white} />
           </Pressable>
         }
       />
 
-      {message ? (
-        <View style={styles.message}>
-          <Ionicons name="sparkles" size={18} color={colors.primary} />
-          <Text style={styles.messageText}>{message}</Text>
-          <Pressable onPress={() => setMessage('')} hitSlop={8}>
-            <Ionicons name="close" size={18} color={colors.primary} />
-          </Pressable>
-        </View>
-      ) : null}
-
       <View style={styles.summaryCard}>
         <View style={styles.summaryItem}>
-          <Text style={styles.summaryNumber}>{questions.filter((q) => !q.mastered).length}</Text>
-          <Text style={styles.summaryLabel}>等待攻克</Text>
+          <Text style={styles.summaryNumber}>{pending.length}</Text>
+          <Text style={styles.summaryLabel}>待掌握</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryItem}>
-          <Text style={styles.summaryNumber}>{questions.filter((q) => q.mastered).length}</Text>
-          <Text style={styles.summaryLabel}>已经掌握</Text>
+          <Text style={styles.summaryNumber}>{dueToday}</Text>
+          <Text style={styles.summaryLabel}>今日应复习</Text>
         </View>
-        <View style={styles.masteryIcon}>
-          <Ionicons name="trending-up" size={26} color={colors.primary} />
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryNumber}>{questions.length - pending.length}</Text>
+          <Text style={styles.summaryLabel}>已掌握</Text>
         </View>
       </View>
 
+      <View style={styles.agentNote}>
+        <Ionicons name="calendar-outline" size={21} color={colors.primary} />
+        <View style={styles.agentNoteCopy}>
+          <Text style={styles.agentNoteTitle}>错题已接入 Agent 排期</Text>
+          <Text style={styles.agentNoteText}>生成月度规划时，待掌握错题会按第 1、3、7 天节奏加入回顾任务。</Text>
+        </View>
+      </View>
+
+      {message ? (
+        <View style={styles.message}>
+          <Ionicons name="information-circle-outline" size={19} color={colors.primary} />
+          <Text style={styles.messageText}>{message}</Text>
+          <Pressable accessibilityLabel="关闭提示" onPress={() => setMessage('')}><Ionicons name="close" size={18} color={colors.primary} /></Pressable>
+        </View>
+      ) : null}
+
       <View style={styles.filters}>
         {subjects.map((item) => (
-          <Pressable
-            key={item}
-            onPress={() => setSubject(item)}
-            style={[styles.filterChip, subject === item && styles.filterChipActive]}
-          >
-            <Text style={[styles.filterText, subject === item && styles.filterTextActive]}>
-              {item}
-            </Text>
+          <Pressable key={item} onPress={() => setSubject(item)} style={[styles.filterChip, subject === item && styles.filterChipActive]}>
+            <Text style={[styles.filterText, subject === item && styles.filterTextActive]}>{item}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.statusTabs}>
+        {(['待复习', '已掌握', '全部'] as StatusFilter[]).map((item) => (
+          <Pressable key={item} onPress={() => setStatus(item)} style={[styles.statusTab, status === item && styles.statusTabActive]}>
+            <Text style={[styles.statusText, status === item && styles.statusTextActive]}>{item}</Text>
           </Pressable>
         ))}
       </View>
 
-      <View style={styles.statusTabs}>
-        <Pressable
-          onPress={() => setShowMastered(false)}
-          style={[styles.statusTab, !showMastered && styles.statusTabActive]}
-        >
-          <Text style={[styles.statusText, !showMastered && styles.statusTextActive]}>待攻克</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setShowMastered(true)}
-          style={[styles.statusTab, showMastered && styles.statusTabActive]}
-        >
-          <Text style={[styles.statusText, showMastered && styles.statusTextActive]}>已掌握</Text>
-        </Pressable>
-      </View>
-
       <View style={styles.questionList}>
-        {visibleQuestions.map((question) => (
-          <View
-            key={question.id}
-            style={[styles.questionCard, question.mastered && styles.masteredCard]}
-          >
-            {question.imageUri ? (
-              <Image source={{ uri: question.imageUri }} style={styles.questionImage} />
-            ) : (
-              <View style={styles.questionPlaceholder}>
-                <Ionicons name="document-text-outline" size={26} color={colors.primary} />
+        {visibleQuestions.map((question) => {
+          const sourceTask = tasks.find((task) => task.id === question.sourceTaskId);
+          return (
+            <View key={question.id} style={[styles.questionCard, question.mastered && styles.masteredCard]}>
+              {question.imageUri ? (
+                <Image source={{ uri: question.imageUri }} style={styles.questionImage} resizeMode="cover" />
+              ) : (
+                <View style={styles.questionPlaceholder}>
+                  <Ionicons name="document-text-outline" size={28} color={colors.primary} />
+                  <Text style={styles.placeholderText}>文字错题</Text>
+                </View>
+              )}
+              <View style={styles.questionBody}>
+                <View style={styles.questionMeta}>
+                  <SubjectBadge subject={question.subject} />
+                  <Text style={styles.questionTag}>#{question.tag}</Text>
+                  <Text style={styles.reviewCount}>复习 {question.reviewCount} 次</Text>
+                </View>
+                <Text style={styles.questionTitle}>{question.title}</Text>
+                {question.note ? <Text style={styles.questionNote}>错因：{question.note}</Text> : null}
+                {sourceTask ? <Text style={styles.sourceTask}>来源任务：{sourceTask.title}</Text> : null}
+                {!question.mastered && question.nextReviewDate ? (
+                  <View style={styles.reviewDateRow}>
+                    <Ionicons name="time-outline" size={14} color={colors.primary} />
+                    <Text style={styles.reviewDate}>建议 {shortDateLabel(question.nextReviewDate)} 回顾</Text>
+                  </View>
+                ) : null}
+                <View style={styles.cardActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={question.mastered ? `重新复习：${question.title}` : `标记已掌握：${question.title}`}
+                    onPress={async () => {
+                      try {
+                        await toggleQuestion(question.id);
+                        setMessage(question.mastered ? '已放回待复习，并更新建议复习日期。' : '已标记掌握，后续 Agent 不再为此题新增回顾。');
+                      } catch (error) {
+                        setMessage(error instanceof Error ? error.message : '错题状态同步失败。');
+                      }
+                    }}
+                    style={[styles.masterButton, question.mastered && styles.reopenButton]}
+                  >
+                    <Ionicons name={question.mastered ? 'refresh-outline' : 'checkmark-circle-outline'} size={17} color={question.mastered ? colors.muted : colors.primary} />
+                    <Text style={[styles.masterButtonText, question.mastered && styles.reopenText]}>{question.mastered ? '重新复习' : '标记掌握'}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`生成${question.tag}相似题`} disabled={loadingId === question.id} onPress={() => findSimilar(question)} style={styles.similarButton}>
+                    <Ionicons name="git-branch-outline" size={16} color={colors.primaryDark} />
+                    <Text style={styles.similarText}>{loadingId === question.id ? '生成中…' : '相似好题'}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`删除错题：${question.title}`} onPress={() => removeQuestion(question)} style={{ padding: 8 }}>
+                    <Ionicons name="trash-outline" size={17} color={colors.danger} />
+                  </Pressable>
+                </View>
+                {similarResults[question.id]?.length ? (
+                  <View style={styles.similarResults}>
+                    <Text style={styles.similarResultsTitle}>相似题结果</Text>
+                    {similarResults[question.id].map((item, index) => (
+                      <Text key={`${question.id}-${index}`} style={styles.similarResult}>{index + 1}. {item.title}</Text>
+                    ))}
+                  </View>
+                ) : null}
               </View>
-            )}
-            <View style={styles.questionBody}>
-              <View style={styles.questionMeta}>
-                <SubjectBadge subject={question.subject} />
-                <Text style={styles.questionTag}>#{question.tag}</Text>
-              </View>
-              <Text style={styles.questionTitle}>{question.title}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  question.mastered
-                    ? `重新复习：${question.title}`
-                    : `标记已掌握：${question.title}`
-                }
-                onPress={() => handleToggle(question.id, question.mastered)}
-                style={({ pressed }) => [
-                  styles.masterButton,
-                  question.mastered && styles.reviewButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Ionicons
-                  name={question.mastered ? 'refresh-outline' : 'checkmark-circle-outline'}
-                  size={17}
-                  color={question.mastered ? colors.muted : colors.primary}
-                />
-                <Text
-                  style={[styles.masterButtonText, question.mastered && styles.reviewButtonText]}
-                >
-                  {question.mastered ? '放回待复习' : '我掌握了 +30'}
-                </Text>
-              </Pressable>
             </View>
-          </View>
-        ))}
-        {visibleQuestions.length === 0 ? (
+          );
+        })}
+        {!visibleQuestions.length ? (
           <View style={styles.emptyState}>
-            <Ionicons name="leaf-outline" size={34} color={colors.primary} />
-            <Text style={styles.emptyTitle}>这里空空如也</Text>
-            <Text style={styles.emptyText}>换个筛选条件，或上传一道新题目吧。</Text>
+            <Ionicons name="bookmark-outline" size={34} color={colors.primary} />
+            <Text style={styles.emptyTitle}>这个分类还没有错题</Text>
+            <Text style={styles.emptyText}>可在这里拍照新增，也可以从今日任务中直接记录。</Text>
           </View>
         ) : null}
       </View>
 
-      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={closeModal}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalEyebrow}>NEW QUESTION</Text>
-                <Text style={styles.modalTitle}>收进错题本</Text>
-              </View>
-              <Pressable onPress={closeModal} style={styles.closeButton}>
-                <Ionicons name="close" size={22} color={colors.text} />
-              </Pressable>
-            </View>
-
-            <Pressable onPress={() => pickImage(false)} style={styles.imagePicker}>
-              {imageUri ? (
-                <Image source={{ uri: imageUri }} style={styles.pickedImage} />
-              ) : (
-                <>
-                  <Ionicons name="image-outline" size={30} color={colors.primary} />
-                  <Text style={styles.imagePickerTitle}>从相册选择题目照片</Text>
-                  <Text style={styles.imagePickerHint}>也可以只输入题目文字</Text>
-                </>
-              )}
-            </Pressable>
-            <Pressable onPress={() => pickImage(true)} style={styles.cameraLink}>
-              <Ionicons name="camera-outline" size={18} color={colors.primary} />
-              <Text style={styles.cameraLinkText}>使用相机拍照</Text>
-            </Pressable>
-
-            <Text style={styles.inputLabel}>题目内容</Text>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              placeholder="例如：解方程 2x + 3 = 11"
-              placeholderTextColor="#A1AAA3"
-              multiline
-              style={styles.textInput}
-            />
-            <Text style={styles.inputLabel}>选择科目</Text>
-            <View style={styles.subjectInputRow}>
-              {inputSubjects.map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setInputSubject(item)}
-                  style={[styles.subjectInput, inputSubject === item && styles.subjectInputActive]}
-                >
-                  <Text
-                    style={[
-                      styles.subjectInputText,
-                      inputSubject === item && styles.subjectInputTextActive,
-                    ]}
-                  >
-                    {item}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="保存到错题本"
-              disabled={!title.trim() && !imageUri}
-              onPress={submitQuestion}
-              style={[styles.submitButton, !title.trim() && !imageUri && styles.submitDisabled]}
-            >
-              <Text style={styles.submitText}>保存到错题本</Text>
-              <Ionicons name="arrow-forward" size={19} color={colors.white} />
-            </Pressable>
-          </View>
+      <View style={styles.apiCard}>
+        <Ionicons name="cloud-outline" size={22} color="#805D20" />
+        <View style={styles.apiCopy}>
+          <Text style={styles.apiTitle}>联网相似题接口已预留</Text>
+          <Text style={styles.apiText}>配置服务端地址后，“相似好题”会返回联网检索或生成结果；当前不会伪造题目。</Text>
         </View>
-      </Modal>
+      </View>
+
+      {modalVisible ? (
+        <QuestionFormModal visible onClose={() => setModalVisible(false)} onSaved={(text) => { setMessage(text); setStatus('待复习'); setSubject('全部'); }} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  addButton: {
-    width: 47,
-    height: 47,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    ...shadow,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-  message: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    padding: 13,
-    borderRadius: 14,
-    backgroundColor: colors.primaryLight,
-  },
-  messageText: {
-    flex: 1,
-    color: colors.primaryDark,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  summaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 19,
-    borderRadius: 20,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  summaryItem: {
-    flex: 1,
-    gap: 2,
-  },
-  summaryNumber: {
-    color: colors.text,
-    fontSize: 27,
-    fontWeight: '800',
-  },
-  summaryLabel: {
-    color: colors.muted,
-    fontSize: 12,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 37,
-    backgroundColor: colors.border,
-    marginRight: 20,
-  },
-  masteryIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: -10,
-  },
-  filterChip: {
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterChipActive: {
-    backgroundColor: colors.primaryDark,
-    borderColor: colors.primaryDark,
-  },
-  filterText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  filterTextActive: {
-    color: colors.white,
-  },
-  statusTabs: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: 14,
-    backgroundColor: '#E9EDE6',
-    marginBottom: -8,
-  },
-  statusTab: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 11,
-    alignItems: 'center',
-  },
-  statusTabActive: {
-    backgroundColor: colors.card,
-    ...shadow,
-  },
-  statusText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  statusTextActive: {
-    color: colors.text,
-    fontWeight: '800',
-  },
-  questionList: {
-    gap: 12,
-  },
-  questionCard: {
-    flexDirection: 'row',
-    gap: 14,
-    padding: 15,
-    borderRadius: 20,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow,
-  },
-  masteredCard: {
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  questionImage: {
-    width: 76,
-    height: 92,
-    borderRadius: 13,
-    backgroundColor: colors.primaryLight,
-  },
-  questionPlaceholder: {
-    width: 66,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  questionBody: {
-    flex: 1,
-    gap: 9,
-  },
-  questionMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  questionTag: {
-    color: colors.muted,
-    fontSize: 11,
-  },
-  questionTitle: {
-    color: colors.text,
-    fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '700',
-  },
-  masterButton: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: colors.primaryLight,
-  },
-  reviewButton: {
-    backgroundColor: colors.background,
-  },
-  masterButtonText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reviewButtonText: {
-    color: colors.muted,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 36,
-    gap: 8,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  emptyText: {
-    color: colors.muted,
-    fontSize: 13,
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(25, 38, 30, 0.45)',
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    maxHeight: '92%',
-    padding: 22,
-    paddingBottom: 28,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    backgroundColor: colors.background,
-    gap: 13,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  modalEyebrow: {
-    color: colors.primary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-  },
-  modalTitle: {
-    marginTop: 3,
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  closeButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.card,
-  },
-  imagePicker: {
-    height: 130,
-    overflow: 'hidden',
-    borderRadius: 17,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#A9BBAE',
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  pickedImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  imagePickerTitle: {
-    color: colors.primaryDark,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  imagePickerHint: {
-    color: colors.muted,
-    fontSize: 11,
-  },
-  cameraLink: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    padding: 3,
-  },
-  cameraLinkText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  inputLabel: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  textInput: {
-    minHeight: 70,
-    padding: 13,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    color: colors.text,
-    fontSize: 14,
-    textAlignVertical: 'top',
-  },
-  subjectInputRow: {
-    flexDirection: 'row',
-    gap: 9,
-  },
-  subjectInput: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 11,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  subjectInputActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  subjectInputText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  subjectInputTextActive: {
-    color: colors.primaryDark,
-  },
-  submitButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-  },
-  submitDisabled: {
-    opacity: 0.4,
-  },
-  submitText: {
-    color: colors.white,
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  addButton: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  pressed: { opacity: 0.7 },
+  summaryCard: { flexDirection: 'row', alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  summaryItem: { flex: 1, alignItems: 'center', gap: 3 },
+  summaryNumber: { color: colors.text, fontSize: 25, fontWeight: '800' },
+  summaryLabel: { color: colors.muted, fontSize: 11 },
+  summaryDivider: { width: 1, height: 34, backgroundColor: colors.border },
+  agentNote: { flexDirection: 'row', gap: 11, padding: 15, borderRadius: 17, backgroundColor: colors.primaryLight },
+  agentNoteCopy: { flex: 1, gap: 4 },
+  agentNoteTitle: { color: colors.primaryDark, fontSize: 13, fontWeight: '800' },
+  agentNoteText: { color: colors.primary, fontSize: 11, lineHeight: 17 },
+  message: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 14, backgroundColor: colors.accentLight },
+  messageText: { flex: 1, color: '#76571F', fontSize: 12, lineHeight: 18 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: -10 },
+  filterChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filterChipActive: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  filterText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  filterTextActive: { color: colors.white },
+  statusTabs: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: '#E9EDE6', marginBottom: -8 },
+  statusTab: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
+  statusTabActive: { backgroundColor: colors.card, ...shadow },
+  statusText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
+  statusTextActive: { color: colors.text, fontWeight: '800' },
+  questionList: { gap: 13 },
+  questionCard: { overflow: 'hidden', borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, ...shadow },
+  masteredCard: { shadowOpacity: 0, elevation: 0 },
+  questionImage: { width: '100%', height: 180, backgroundColor: colors.primaryLight },
+  questionPlaceholder: { height: 80, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: colors.primaryLight },
+  placeholderText: { color: colors.primary, fontSize: 10 },
+  questionBody: { padding: 16, gap: 10 },
+  questionMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+  questionTag: { flex: 1, color: colors.muted, fontSize: 11 },
+  reviewCount: { color: colors.muted, fontSize: 10 },
+  questionTitle: { color: colors.text, fontSize: 15, lineHeight: 22, fontWeight: '700' },
+  questionNote: { color: '#8D7040', fontSize: 11, lineHeight: 17 },
+  sourceTask: { color: colors.muted, fontSize: 10, lineHeight: 16 },
+  reviewDateRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  reviewDate: { color: colors.primary, fontSize: 11, fontWeight: '600' },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.border },
+  masterButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primaryLight },
+  reopenButton: { backgroundColor: colors.background },
+  masterButtonText: { color: colors.primary, fontSize: 11, fontWeight: '700' },
+  reopenText: { color: colors.muted },
+  similarButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.accentLight },
+  similarText: { color: colors.primaryDark, fontSize: 11, fontWeight: '700' },
+  similarResults: { gap: 6, padding: 11, borderRadius: 11, backgroundColor: colors.background },
+  similarResultsTitle: { color: colors.text, fontSize: 11, fontWeight: '800' },
+  similarResult: { color: colors.text, fontSize: 11, lineHeight: 18 },
+  emptyState: { alignItems: 'center', paddingVertical: 34, gap: 8 },
+  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  emptyText: { color: colors.muted, fontSize: 12, textAlign: 'center' },
+  apiCard: { flexDirection: 'row', gap: 11, padding: 15, borderRadius: 17, backgroundColor: colors.accentLight },
+  apiCopy: { flex: 1, gap: 4 },
+  apiTitle: { color: '#76571F', fontSize: 12, fontWeight: '800' },
+  apiText: { color: '#8D7040', fontSize: 10, lineHeight: 16 },
 });

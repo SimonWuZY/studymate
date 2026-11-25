@@ -2,7 +2,7 @@
   "expo": {
     "name": "小芽学习",
     "slug": "sprout-study-app",
-    "description": "面向青少年的任务打卡、错题复习与成长奖励学习助手",
+    "description": "面向家长与老师的单学生学习规划、状态追踪和错题复习应用",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

@@ -1,13 +1,14 @@
 {
   "name": "sprout-study-app",
   "version": "1.0.0",
-  "description": "面向青少年的任务打卡、错题复习与成长奖励 Expo 学习助手",
+  "description": "面向家长与老师的单学生学习规划、状态追踪和错题复习 Expo 应用",
   "license": "MIT",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.0.20",
+    "expo-crypto": "~58.0.8",
     "expo-image-picker": "~58.0.10",
     "expo-router": "~58.0.27",
     "expo-status-bar": "~58.0.4",
@@ -26,6 +27,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "dev": "expo start",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
