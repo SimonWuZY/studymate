@@ -16,10 +16,7 @@ export default function TabLayout() {
           borderTopColor: colors.border,
           backgroundColor: colors.card,
         },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-        },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
       <Tabs.Screen
@@ -27,29 +24,34 @@ export default function TabLayout() {
         options={{
           title: '今日',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'sunny' : 'sunny-outline'}
-              size={23}
-              color={color as string}
-            />
+            <Ionicons name={focused ? 'sunny' : 'sunny-outline'} size={23} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="planning"
+        options={{
+          title: '规划',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={22} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
         name="mistakes"
         options={{
-          title: '错题本',
+          title: '错题',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'book' : 'book-outline'} size={22} color={color as string} />
           ),
         }}
       />
       <Tabs.Screen
-        name="rewards"
+        name="account"
         options={{
-          title: '奖励',
+          title: '我的',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'gift' : 'gift-outline'} size={23} color={color as string} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color as string} />
           ),
         }}
       />
