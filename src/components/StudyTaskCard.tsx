@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -130,12 +131,14 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   completeButton: {
+    minHeight: 44,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: 11,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: 12,
     backgroundColor: colors.primary,
   },
   reopenButton: {
@@ -152,15 +155,15 @@ const styles = StyleSheet.create({
   secondaryActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
   },
   iconButton: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    borderRadius: 10,
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     backgroundColor: colors.primaryLight,
   },
   iconButtonText: {
@@ -169,11 +172,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   editButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: colors.background,
   },
   pressed: {

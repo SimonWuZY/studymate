@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PageHeader } from '../../src/components/PageHeader';
 import { QuestionFormModal } from '../../src/components/QuestionFormModal';
 import { Screen } from '../../src/components/Screen';
@@ -114,13 +114,28 @@ export default function MistakesScreen() {
         </View>
       ) : null}
 
-      <View style={styles.filters}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filters}
+      >
         {subjects.map((item) => (
-          <Pressable key={item} onPress={() => setSubject(item)} style={[styles.filterChip, subject === item && styles.filterChipActive]}>
+          <Pressable
+            key={item}
+            accessibilityRole="button"
+            accessibilityState={{ selected: subject === item }}
+            onPress={() => setSubject(item)}
+            style={({ pressed }) => [
+              styles.filterChip,
+              subject === item && styles.filterChipActive,
+              pressed && styles.pressed,
+            ]}
+          >
             <Text style={[styles.filterText, subject === item && styles.filterTextActive]}>{item}</Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
       <View style={styles.statusTabs}>
         {(['待复习', '已掌握', '全部'] as StatusFilter[]).map((item) => (
           <Pressable key={item} onPress={() => setStatus(item)} style={[styles.statusTab, status === item && styles.statusTabActive]}>
@@ -169,17 +184,21 @@ export default function MistakesScreen() {
                         setMessage(error instanceof Error ? error.message : '错题状态同步失败。');
                       }
                     }}
-                    style={[styles.masterButton, question.mastered && styles.reopenButton]}
+                    style={({ pressed }) => [
+                      styles.masterButton,
+                      question.mastered && styles.reopenButton,
+                      pressed && styles.pressed,
+                    ]}
                   >
                     <Ionicons name={question.mastered ? 'refresh-outline' : 'checkmark-circle-outline'} size={17} color={question.mastered ? colors.muted : colors.primary} />
                     <Text style={[styles.masterButtonText, question.mastered && styles.reopenText]}>{question.mastered ? '重新复习' : '标记掌握'}</Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`生成${question.tag}相似题`} disabled={loadingId === question.id} onPress={() => findSimilar(question)} style={styles.similarButton}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`生成${question.tag}相似题`} disabled={loadingId === question.id} onPress={() => findSimilar(question)} style={({ pressed }) => [styles.similarButton, pressed && styles.pressed]}>
                     <Ionicons name="git-branch-outline" size={16} color={colors.primaryDark} />
                     <Text style={styles.similarText}>{loadingId === question.id ? '生成中…' : '相似好题'}</Text>
                   </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`删除错题：${question.title}`} onPress={() => removeQuestion(question)} style={{ padding: 8 }}>
-                    <Ionicons name="trash-outline" size={17} color={colors.danger} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={`删除错题：${question.title}`} onPress={() => removeQuestion(question)} style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}>
+                    <Ionicons name="trash-outline" size={18} color={colors.danger} />
                   </Pressable>
                 </View>
                 {similarResults[question.id]?.length ? (
@@ -232,13 +251,14 @@ const styles = StyleSheet.create({
   agentNoteText: { color: colors.primary, fontSize: 11, lineHeight: 17 },
   message: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 14, backgroundColor: colors.accentLight },
   messageText: { flex: 1, color: '#76571F', fontSize: 12, lineHeight: 18 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: -10 },
-  filterChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 11, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filterScroll: { marginHorizontal: -20, marginBottom: -10 },
+  filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
+  filterChip: { minWidth: 58, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 15, borderRadius: 13, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   filterChipActive: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
   filterText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   filterTextActive: { color: colors.white },
   statusTabs: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: '#E9EDE6', marginBottom: -8 },
-  statusTab: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
+  statusTab: { flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 11, alignItems: 'center' },
   statusTabActive: { backgroundColor: colors.card, ...shadow },
   statusText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
   statusTextActive: { color: colors.text, fontWeight: '800' },
@@ -257,13 +277,14 @@ const styles = StyleSheet.create({
   sourceTask: { color: colors.muted, fontSize: 10, lineHeight: 16 },
   reviewDateRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   reviewDate: { color: colors.primary, fontSize: 11, fontWeight: '600' },
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.border },
-  masterButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primaryLight },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.border },
+  masterButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, borderRadius: 12, backgroundColor: colors.primaryLight },
   reopenButton: { backgroundColor: colors.background },
   masterButtonText: { color: colors.primary, fontSize: 11, fontWeight: '700' },
   reopenText: { color: colors.muted },
-  similarButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.accentLight },
+  similarButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, borderRadius: 12, backgroundColor: colors.accentLight },
   similarText: { color: colors.primaryDark, fontSize: 11, fontWeight: '700' },
+  deleteButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   similarResults: { gap: 6, padding: 11, borderRadius: 11, backgroundColor: colors.background },
   similarResultsTitle: { color: colors.text, fontSize: 11, fontWeight: '800' },
   similarResult: { color: colors.text, fontSize: 11, lineHeight: 18 },

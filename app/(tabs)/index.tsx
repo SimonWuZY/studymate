@@ -66,13 +66,17 @@ export default function TodayScreen() {
               <Text style={styles.heroTotal}> / {todayTasks.length} 项</Text>
             </Text>
           </View>
-          <View style={styles.rolePill}>
-            <Ionicons name="people-outline" size={16} color="#F5E7C4" />
-            <Text style={styles.roleText}>家长 / 老师端</Text>
+          <View style={styles.progressBadge}>
+            <Text style={styles.progressPercent}>{Math.round(progress * 100)}%</Text>
+            <Text style={styles.progressLabel}>完成</Text>
           </View>
         </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${Math.max(progress * 100, 2)}%` }]} />
+        <View
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+          style={styles.progressTrack}
+        >
+          <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
         </View>
         <View style={styles.heroStats}>
           <View style={styles.heroStat}>
@@ -173,10 +177,11 @@ const styles = StyleSheet.create({
   hero: { borderRadius: 24, padding: 22, backgroundColor: colors.primaryDark, gap: 17 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   heroLabel: { color: '#D8E6DC', fontSize: 13, fontWeight: '600' },
-  heroCount: { marginTop: 5, color: colors.white, fontSize: 36, fontWeight: '800' },
+  heroCount: { marginTop: 5, color: colors.white, fontSize: 36, lineHeight: 44, fontWeight: '800' },
   heroTotal: { color: '#B9CCBF', fontSize: 16, fontWeight: '500' },
-  rolePill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 18, backgroundColor: '#3A5C47' },
-  roleText: { color: '#F5E7C4', fontSize: 11, fontWeight: '700' },
+  progressBadge: { minWidth: 68, alignItems: 'flex-end', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16, backgroundColor: '#3A5C47' },
+  progressPercent: { color: '#F3C668', fontSize: 21, lineHeight: 25, fontWeight: '800' },
+  progressLabel: { marginTop: 1, color: '#D8E6DC', fontSize: 10 },
   progressTrack: { height: 8, overflow: 'hidden', borderRadius: 6, backgroundColor: '#456552' },
   progressFill: { height: '100%', borderRadius: 6, backgroundColor: '#F3C668' },
   heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
@@ -187,13 +192,13 @@ const styles = StyleSheet.create({
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -7 },
   sectionTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
   sectionHint: { marginTop: 4, color: colors.muted, fontSize: 11 },
-  textButton: { flexDirection: 'row', alignItems: 'center', gap: 3, padding: 8 },
+  textButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   textButtonLabel: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   taskList: { gap: 12 },
-  emptyState: { alignItems: 'center', padding: 28, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, gap: 8 },
+  emptyState: { alignItems: 'center', padding: 30, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, gap: 9 },
   emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
   emptyText: { maxWidth: 300, color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: 'center' },
-  emptyButton: { marginTop: 5, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 11, backgroundColor: colors.primary },
+  emptyButton: { minHeight: 44, justifyContent: 'center', marginTop: 5, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.primary },
   emptyButtonText: { color: colors.white, fontSize: 12, fontWeight: '700' },
   tipCard: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 18, backgroundColor: colors.accentLight },
   tipIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FBE5B5' },
