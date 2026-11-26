@@ -47,9 +47,9 @@ server/migrations/        数据表、RLS 与私有图片桶
 server/tests/             接口、权限与真实云端验收
 ```
 
-## 启动前端
+## 启动前端与本地后端
 
-推荐 Node.js 22 LTS。
+推荐 Node.js 22 LTS。`npm run dev` 会同时启动 Expo 前端和 `localhost:3001` 后端，并将 `--web`、`--port` 等参数转发给 Expo；只需启动前端时可使用 `npm start`。
 
 ```bash
 npm install
