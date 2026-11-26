@@ -9,12 +9,6 @@
     "scheme": "sproutstudy",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F5F7F2",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F5F7F2"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sprout.study"
@@ -32,6 +26,17 @@
     },
     "plugins": [
       "expo-router",
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F7F2"
+        }
+      ],
       [
         "expo-image-picker",
         {
