@@ -74,6 +74,19 @@ npm run check
 
 这些测试不能替代真实 Supabase 集成验收。配置云端后，应使用两个测试账号完成一次“账号 A 创建孩子 → 账号 B 通过 UUID 绑定 → B 看到 A 的任务与错题”的端到端检查。
 
+### 真实 Supabase 云端验收
+
+先在 Supabase Dashboard 配置两个**专用测试手机号及固定 OTP**，再在本地 `.env` 填写 `CLOUD_TEST_PHONE_A/B`、`CLOUD_TEST_OTP_A/B` 和随机生成的 `CLOUD_TEST_PASSWORD_A/B`。这些值不要提交到 Git。
+
+```bash
+cd server
+npm run test:cloud
+```
+
+该命令通过真实 Hono 路由和 Supabase 网络接口验证：双账号注册／OTP 验证／密码登录、未登录 401、未绑定 403、UUID 绑定、跨账号共享任务、来源任务关联错题，以及私有照片签名上传、读取和内容一致性。结束后会删除测试照片、孩子、级联业务数据及测试 Auth 用户。
+
+`test:cloud` 独立于普通 `npm test`，不会在无云端凭据的开发或 CI 环境中自动运行。固定测试 OTP 只用于验收，**不代表真实短信已配置**；正式注册仍需接入有效短信服务商，并配置频率限制与 CAPTCHA。
+
 ## 4. API 契约
 
 成功响应为 `{ "data": ... }`，失败为 `{ "error": { "code", "message", "details?" } }`。
@@ -149,7 +162,7 @@ npx vercel deploy
 npx vercel --prod
 ```
 
-当前代码未自动执行云端登录、链接项目、迁移或部署。上线前先完成两个测试账号的权限验收，并检查 Supabase 短信与 Vercel 用量。
+Supabase 迁移与 `test:cloud` 云端验收可在本地完成；Vercel 登录、项目链接和生产部署仍需账号授权。上线前先通过两个测试账号的权限验收，并检查真实短信配置与 Vercel 用量。
 
 ## 运维边界
 

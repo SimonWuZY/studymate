@@ -12,6 +12,7 @@
     "start": "tsx src/local.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:cloud": "tsx tests/cloud-e2e.ts",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test",
     "vercel:dev": "vercel dev",

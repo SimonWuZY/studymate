@@ -94,6 +94,8 @@ cd server
 npm run check
 ```
 
+配置专用测试手机号和 `server/.env` 后，可另行运行 `npm run test:cloud`，执行真实 Supabase 双账号、权限、共享任务、错题和私有照片验收；该命令会自动清理测试数据。固定测试验证码仅用于验收，正式短信仍需真实服务商。
+
 ## 相似题服务约定
 
 云端模式调用 `POST /v1/children/:childId/similar-questions`，本机模式使用 `EXPO_PUBLIC_SIMILAR_QUESTION_API_URL`。当前未配置真实检索／模型供应商时会明确返回 501，不伪造联网结果。
