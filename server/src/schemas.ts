@@ -80,6 +80,11 @@ export const taskQuerySchema = z.object({
   to: dateKeySchema.optional(),
 });
 
+export const monitorQuerySchema = z.object({
+  from: dateKeySchema.optional(),
+  to: dateKeySchema.optional(),
+});
+
 export const questionInputSchema = z
   .object({
     id: uuidSchema.optional(),

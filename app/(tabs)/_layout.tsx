@@ -38,6 +38,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="monitor"
+        options={{
+          title: '监控',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={22} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="mistakes"
         options={{
           title: '错题',

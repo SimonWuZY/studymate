@@ -240,6 +240,27 @@ async function run(): Promise<void> {
   const unauthenticatedImage = await api(`/v1/children/${childId}/questions/${questionId}/image-url`);
   expectStatus(unauthenticatedImage, 401, '未登录读取照片拦截');
   console.log('✓ 未登录读取私有照片返回 401');
+
+  const completed = await api(`/v1/children/${childId}/tasks/${taskId}`, {
+    method: 'PATCH',
+    token: sessionB.accessToken,
+    body: { completed: true },
+  });
+  expectStatus(completed, 200, '老师完成共享任务');
+  const monitor = await api(`/v1/monitor/overview?from=${today}&to=${today}`, {
+    token: sessionA.accessToken,
+  });
+  expectStatus(monitor, 200, '家长读取全局学习监控');
+  const monitoredChild = monitor.body.data.overview.children.find(
+    (summary: { child: { id: string } }) => summary.child.id === childId,
+  );
+  assert.ok(monitoredChild, '监控中应包含已绑定孩子');
+  assert.equal(monitoredChild.today.totalTasks, 1);
+  assert.equal(monitoredChild.today.completedTasks, 1);
+  assert.equal(monitoredChild.today.completionRate, 100);
+  assert.equal(monitoredChild.today.completedMinutes, 20);
+  assert.equal(monitoredChild.questions.dueForReview, 1);
+  console.log('✓ 跨账号监控今日完成率、预计时长和到期错题通过');
 }
 
 let mainError: unknown;

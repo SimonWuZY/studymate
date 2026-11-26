@@ -3,6 +3,7 @@ import type {
   AuthUser,
   Child,
   MemberRole,
+  MonitorOverview,
   Question,
   QuestionDraft,
   SimilarQuestion,
@@ -110,6 +111,11 @@ export const childApi = {
     request<{ child: Child }>('/v1/children', { method: 'POST', body: input }),
   bind: (input: { childId: string; role: MemberRole }) =>
     request<{ child: Child }>('/v1/children/bind', { method: 'POST', body: input }),
+};
+
+export const monitorApi = {
+  overview: () =>
+    request<{ overview: MonitorOverview }>('/v1/monitor/overview').then((result) => result.overview),
 };
 
 export const studyApi = {

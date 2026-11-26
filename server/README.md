@@ -113,6 +113,14 @@ npm run test:cloud
 | POST | `/v1/children` | 创建孩子并自动以家长身份绑定 |
 | POST | `/v1/children/bind` | 通过 `childId` UUID 和 `role` 绑定 |
 
+### 全局学习监控
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/v1/monitor/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` | 汇总当前账号全部已绑定孩子；默认覆盖过去 6 天至未来 7 天，单次最多 62 天 |
+
+响应包含全局今日／周期统计、每个孩子的今日与每日任务、完成率、预计／已完成分钟数，以及错题掌握和到期回顾数量。分钟数来自任务预计时长，不代表真实计时。监控路由要求 Bearer Access Token，孩子范围来自服务端绑定关系，客户端不能传入任意孩子 UUID 越权读取。
+
 ### 今日与规划
 
 以下路径均以 `/v1/children/:childId` 开头：

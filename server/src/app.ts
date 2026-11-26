@@ -10,6 +10,7 @@ import { failure, success } from './http';
 import type { AppEnv } from './middleware';
 import { createAuthRoutes } from './routes/auth';
 import { createChildRoutes } from './routes/children';
+import { createMonitorRoutes } from './routes/monitor';
 import { similarQuestionInputSchema } from './schemas';
 import { createSupabaseServices } from './services/supabase';
 import type { AppServices } from './services/types';
@@ -72,6 +73,7 @@ export function createApp(options: CreateAppOptions = {}) {
         authentication: true,
         childBinding: true,
         dataSync: true,
+        monitoring: true,
         privateQuestionImages: true,
         similarQuestions: false,
       },
@@ -80,6 +82,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.route('/v1/auth', createAuthRoutes(services));
   app.route('/v1/children', createChildRoutes(services));
+  app.route('/v1/monitor', createMonitorRoutes(services));
 
   // 兼容最初的预留入口；真实相似题服务启用后应迁移到受保护的孩子作用域接口。
   app.post('/v1/similar-questions', zValidator('json', similarQuestionInputSchema, validationFailed), (c) =>

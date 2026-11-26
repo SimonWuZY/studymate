@@ -65,3 +65,38 @@ export type ImageUploadTarget = {
   token: string;
   signedUrl: string;
 };
+
+export type MonitorTotals = {
+  totalTasks: number;
+  completedTasks: number;
+  completionRate: number;
+  plannedMinutes: number;
+  completedMinutes: number;
+};
+
+export type MonitorDay = MonitorTotals & { date: string };
+
+export type MonitorChild = {
+  child: Child;
+  today: MonitorDay;
+  period: MonitorTotals;
+  questions: {
+    total: number;
+    mastered: number;
+    pending: number;
+    dueForReview: number;
+  };
+  daily: MonitorDay[];
+};
+
+export type MonitorOverview = {
+  today: string;
+  range: { from: string; to: string };
+  summary: {
+    totalChildren: number;
+    today: MonitorTotals;
+    period: MonitorTotals;
+    dueForReview: number;
+  };
+  children: MonitorChild[];
+};
