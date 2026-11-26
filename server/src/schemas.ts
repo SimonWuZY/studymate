@@ -23,7 +23,7 @@ export const accountSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9][a-z0-9_]{2,31}$/, '账号需为 3–32 位字母、数字或下划线，且以字母或数字开头');
 
-const passwordSchema = z.string().min(8).max(72);
+const passwordSchema = z.string().min(1, '请输入密码');
 
 export const registerSchema = z
   .object({

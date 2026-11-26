@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   AuthSession,
@@ -46,6 +47,15 @@ const AUTH_EMAIL_SUFFIX = '@studymate.invalid';
 function authEmail(account: string): string {
   // 使用保留的 .invalid 域名承载 Supabase 邮箱密码身份，不会向真实邮箱发送邮件。
   return `${account}${AUTH_EMAIL_SUFFIX}`;
+}
+
+function authPassword(account: string, password: string): string {
+  // 保持已有账号的 6 位及以上密码不变；更短的密码由服务端派生内部凭据。
+  if (password.length >= 6) return password;
+  // 原始短密码不写入数据库或日志，账号与派生版本共同保证内部凭据稳定且隔离。
+  return createHmac('sha256', requireSupabaseConfiguration().serviceRoleKey)
+    .update(`studymate-password-v1:${account}:${password}`)
+    .digest('hex');
 }
 
 function mapAuthUser(user: {
@@ -108,7 +118,7 @@ class SupabaseAuthService implements AuthService {
     const { admin } = clients();
     const { error } = await admin.auth.admin.createUser({
       email: authEmail(input.account),
-      password: input.password,
+      password: authPassword(input.account, input.password),
       email_confirm: true,
       user_metadata: { display_name: input.displayName, account: input.account },
     });
@@ -120,7 +130,7 @@ class SupabaseAuthService implements AuthService {
     const { anon } = clients();
     const { data, error } = await anon.auth.signInWithPassword({
       email: authEmail(input.account),
-      password: input.password,
+      password: authPassword(input.account, input.password),
     });
     if (error) throwAuth(error, 'login');
     return mapSession(data.session);

@@ -27,7 +27,7 @@ export function AuthScreen() {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_]{2,31}$/.test(account.trim())) {
       return setLocalError('账号需为 3–32 位字母、数字或下划线，且以字母或数字开头。');
     }
-    if (password.length < 8) return setLocalError('密码至少需要 8 位。');
+    if (!password.length) return setLocalError('请输入密码。');
     if (mode === 'register' && password !== confirmPassword) {
       return setLocalError('两次输入的密码不一致。');
     }
@@ -71,7 +71,7 @@ export function AuthScreen() {
         <Text style={styles.label}>账号</Text>
         <TextInput accessibilityLabel="账号" value={account} onChangeText={setAccount} placeholder="例如：sister_math" placeholderTextColor="#98A29B" autoCapitalize="none" autoCorrect={false} style={styles.input} />
         <Text style={styles.label}>密码</Text>
-        <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} placeholder="至少 8 位" placeholderTextColor="#98A29B" secureTextEntry style={styles.input} />
+        <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} placeholder="输入密码" placeholderTextColor="#98A29B" secureTextEntry style={styles.input} />
         {mode === 'register' ? (
           <>
             <Text style={styles.label}>确认密码</Text>

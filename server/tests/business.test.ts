@@ -53,12 +53,12 @@ describe('认证与孩子绑定', () => {
     expect(response.status).toBe(400);
   });
 
-  it('注册成功后直接返回账号密码会话', async () => {
+  it('注册接受一位密码并直接返回账号密码会话', async () => {
     const response = await app.fetch(
       jsonRequest('/v1/auth/register', 'POST', {
         account: 'Parent_Demo',
-        password: 'password123',
-        confirmPassword: 'password123',
+        password: 'x',
+        confirmPassword: 'x',
       }),
     );
     const body = await response.json();
