@@ -48,9 +48,11 @@ function mapAuthUser(user: {
   user_metadata?: Record<string, unknown>;
 }): AuthUser {
   const displayName = user.user_metadata?.display_name;
+  // Supabase 的固定测试手机号可能返回不带 + 的 E.164 数字，业务表统一保存标准 E.164。
+  const phone = user.phone ? (user.phone.startsWith('+') ? user.phone : `+${user.phone}`) : '';
   return {
     id: user.id,
-    phone: user.phone ?? '',
+    phone,
     displayName: typeof displayName === 'string' ? displayName : undefined,
   };
 }
