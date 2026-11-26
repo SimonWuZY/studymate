@@ -8,8 +8,8 @@ export const CHILD_ID = '20000000-0000-4000-8000-000000000001';
 export const UNBOUND_CHILD_ID = '20000000-0000-4000-8000-000000000002';
 
 const users: Record<string, AuthUser> = {
-  'valid-token': { id: USER_ID, phone: '+8613800138000', displayName: '家长' },
-  'other-token': { id: OTHER_USER_ID, phone: '+8613900139000', displayName: '老师' },
+  'valid-token': { id: USER_ID, account: 'parent_demo', displayName: '家长' },
+  'other-token': { id: OTHER_USER_ID, account: 'teacher_demo', displayName: '老师' },
 };
 
 function session(user: AuthUser): AuthSession {
@@ -49,13 +49,10 @@ export function createFakeServices() {
   const services: AppServices = {
     auth: {
       async register(input) {
-        return { requiresVerification: true as const, phone: input.phone };
-      },
-      async verify(input) {
-        return session({ id: USER_ID, phone: input.phone, displayName: '家长' });
+        return session({ id: USER_ID, account: input.account, displayName: '家长' });
       },
       async login(input) {
-        return session({ id: USER_ID, phone: input.phone, displayName: '家长' });
+        return session({ id: USER_ID, account: input.account, displayName: '家长' });
       },
       async refresh() {
         return session(users['valid-token']);

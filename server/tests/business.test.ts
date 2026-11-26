@@ -24,22 +24,48 @@ function jsonRequest(path: string, method: string, body: unknown, token = 'valid
 }
 
 describe('认证与孩子绑定', () => {
-  it('登录时把中国大陆手机号标准化为 E.164', async () => {
+  it('登录时把账号统一转换为小写', async () => {
     const response = await app.fetch(
-      jsonRequest('/v1/auth/login', 'POST', { phone: '13800138000', password: 'password123' }),
+      jsonRequest('/v1/auth/login', 'POST', { account: 'Parent_Demo', password: 'password123' }),
     );
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.data.session.user.phone).toBe('+8613800138000');
+    expect(body.data.session.user.account).toBe('parent_demo');
     expect(body.data.session.accessToken).toBe('valid-token');
   });
 
-  it('非法手机号在调用认证服务前返回 400', async () => {
+  it('非法账号在调用认证服务前返回 400', async () => {
     const response = await app.fetch(
-      jsonRequest('/v1/auth/login', 'POST', { phone: '123', password: 'password123' }),
+      jsonRequest('/v1/auth/login', 'POST', { account: 'x', password: 'password123' }),
     );
     expect(response.status).toBe(400);
+  });
+
+  it('注册时两次密码不一致返回 400', async () => {
+    const response = await app.fetch(
+      jsonRequest('/v1/auth/register', 'POST', {
+        account: 'parent_demo',
+        password: 'password123',
+        confirmPassword: 'password456',
+      }),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it('注册成功后直接返回账号密码会话', async () => {
+    const response = await app.fetch(
+      jsonRequest('/v1/auth/register', 'POST', {
+        account: 'Parent_Demo',
+        password: 'password123',
+        confirmPassword: 'password123',
+      }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.session.user.account).toBe('parent_demo');
+    expect(body.data.session.accessToken).toBe('valid-token');
   });
 
   it('没有访问令牌时拒绝读取学习数据', async () => {

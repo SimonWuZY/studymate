@@ -15,9 +15,8 @@ type ApiResult = {
 };
 
 type Account = {
-  phone: string;
+  name: string;
   password: string;
-  otp: string;
 };
 
 function requiredEnv(name: string): string {
@@ -27,16 +26,14 @@ function requiredEnv(name: string): string {
 }
 
 const accountA: Account = {
-  phone: requiredEnv('CLOUD_TEST_PHONE_A'),
+  name: requiredEnv('CLOUD_TEST_ACCOUNT_A'),
   password: requiredEnv('CLOUD_TEST_PASSWORD_A'),
-  otp: requiredEnv('CLOUD_TEST_OTP_A'),
 };
 const accountB: Account = {
-  phone: requiredEnv('CLOUD_TEST_PHONE_B'),
+  name: requiredEnv('CLOUD_TEST_ACCOUNT_B'),
   password: requiredEnv('CLOUD_TEST_PASSWORD_B'),
-  otp: requiredEnv('CLOUD_TEST_OTP_B'),
 };
-assert.notEqual(accountA.phone, accountB.phone, '两个云端测试手机号必须不同');
+assert.notEqual(accountA.name, accountB.name, '两个云端测试账号必须不同');
 
 const supabaseUrl = requiredEnv('SUPABASE_URL');
 const admin = createClient(supabaseUrl, requiredEnv('SUPABASE_SERVICE_ROLE_KEY'), {
@@ -74,6 +71,7 @@ function remember(session: AuthSession): AuthSession {
   assert.ok(session.accessToken, '会话缺少 access token');
   assert.ok(session.refreshToken, '会话缺少 refresh token');
   assert.ok(session.user.id, '会话缺少用户 ID');
+  assert.ok(session.user.account, '会话缺少账号名');
   userIds.add(session.user.id);
   return session;
 }
@@ -81,33 +79,28 @@ function remember(session: AuthSession): AuthSession {
 async function ensureAccount(account: Account, displayName: string): Promise<AuthSession> {
   const existingLogin = await api('/v1/auth/login', {
     method: 'POST',
-    body: { phone: account.phone, password: account.password },
+    body: { account: account.name, password: account.password },
   });
   if (existingLogin.status === 200) return remember(existingLogin.body.data.session as AuthSession);
-  expectStatus(existingLogin, 401, `${displayName} 首次登录应为未注册或未验证`);
+  expectStatus(existingLogin, 401, `${displayName} 首次登录应为未注册`);
 
   const registration = await api('/v1/auth/register', {
     method: 'POST',
-    body: { phone: account.phone, password: account.password, displayName },
+    body: {
+      account: account.name,
+      password: account.password,
+      confirmPassword: account.password,
+      displayName,
+    },
   });
   expectStatus(registration, 200, `${displayName} 注册`);
-
-  if (registration.body.data.requiresVerification) {
-    const verification = await api('/v1/auth/verify', {
-      method: 'POST',
-      body: { phone: account.phone, token: account.otp },
-    });
-    expectStatus(verification, 200, `${displayName} OTP 验证`);
-    remember(verification.body.data.session as AuthSession);
-  } else {
-    remember(registration.body.data.session as AuthSession);
-  }
+  remember(registration.body.data.session as AuthSession);
 
   const login = await api('/v1/auth/login', {
     method: 'POST',
-    body: { phone: account.phone, password: account.password },
+    body: { account: account.name, password: account.password },
   });
-  expectStatus(login, 200, `${displayName} 验证后密码登录`);
+  expectStatus(login, 200, `${displayName} 注册后密码登录`);
   return remember(login.body.data.session as AuthSession);
 }
 
@@ -135,7 +128,7 @@ async function run(): Promise<void> {
   console.log('✓ 未登录请求返回 401');
 
   const sessionA = await ensureAccount(accountA, '云端验收家长');
-  console.log('✓ 账号 A 注册、固定 OTP 验证、密码登录通过');
+  console.log('✓ 账号 A 账号密码注册与登录通过');
 
   const createdChild = await api('/v1/children', {
     method: 'POST',
@@ -148,7 +141,7 @@ async function run(): Promise<void> {
   console.log('✓ 孩子创建成功并取得 UUID');
 
   const sessionB = await ensureAccount(accountB, '云端验收老师');
-  console.log('✓ 账号 B 注册、固定 OTP 验证、密码登录通过');
+  console.log('✓ 账号 B 账号密码注册与登录通过');
 
   const forbidden = await api(`/v1/children/${childId}/tasks`, { token: sessionB.accessToken });
   expectStatus(forbidden, 403, '账号 B 绑定前访问');
