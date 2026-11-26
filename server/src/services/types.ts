@@ -9,12 +9,10 @@ import type {
   registerSchema,
   taskInputSchema,
   taskPatchSchema,
-  verifySchema,
 } from '../schemas';
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
-export type VerifyInput = z.infer<typeof verifySchema>;
 export type CreateChildInput = z.infer<typeof createChildSchema>;
 export type BindChildInput = z.infer<typeof bindChildSchema>;
 export type TaskInput = z.infer<typeof taskInputSchema>;
@@ -22,13 +20,8 @@ export type TaskPatch = z.infer<typeof taskPatchSchema>;
 export type QuestionInput = z.infer<typeof questionInputSchema>;
 export type QuestionPatch = z.infer<typeof questionPatchSchema>;
 
-export type RegisterResult =
-  | { requiresVerification: true; phone: string }
-  | { requiresVerification: false; session: AuthSession };
-
 export interface AuthService {
-  register(input: RegisterInput): Promise<RegisterResult>;
-  verify(input: VerifyInput): Promise<AuthSession>;
+  register(input: RegisterInput): Promise<AuthSession>;
   login(input: LoginInput): Promise<AuthSession>;
   refresh(refreshToken: string): Promise<AuthSession>;
   getUser(accessToken: string): Promise<AuthUser>;

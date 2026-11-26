@@ -4,7 +4,7 @@ export type MemberRole = 'parent' | 'teacher';
 
 export type AuthUser = {
   id: string;
-  phone: string;
+  account: string;
   displayName?: string;
 };
 

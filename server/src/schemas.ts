@@ -17,29 +17,27 @@ const dateKeySchema = z
     );
   }, '无效日期');
 
-export const phoneSchema = z
+export const accountSchema = z
   .string()
   .trim()
-  .transform((value) => value.replace(/[\s-]/g, ''))
-  .refine(
-    (value) => /^1[3-9]\d{9}$/.test(value) || /^\+[1-9]\d{7,14}$/.test(value),
-    '请输入有效手机号',
-  )
-  .transform((value) => (/^1[3-9]\d{9}$/.test(value) ? `+86${value}` : value));
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9_]{2,31}$/, '账号需为 3–32 位字母、数字或下划线，且以字母或数字开头');
 
 const passwordSchema = z.string().min(8).max(72);
 
-export const registerSchema = z.object({
-  phone: phoneSchema,
-  password: passwordSchema,
-  displayName: z.string().trim().min(1).max(100).optional(),
-});
+export const registerSchema = z
+  .object({
+    account: accountSchema,
+    password: passwordSchema,
+    confirmPassword: passwordSchema,
+    displayName: z.string().trim().min(1).max(100).optional(),
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    message: '两次输入的密码不一致',
+    path: ['confirmPassword'],
+  });
 
-export const loginSchema = z.object({ phone: phoneSchema, password: passwordSchema });
-export const verifySchema = z.object({
-  phone: phoneSchema,
-  token: z.string().trim().regex(/^\d{6}$/),
-});
+export const loginSchema = z.object({ account: accountSchema, password: passwordSchema });
 export const refreshSchema = z.object({ refreshToken: z.string().trim().min(1).max(4096) });
 
 export const createChildSchema = z.object({

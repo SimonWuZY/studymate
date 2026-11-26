@@ -1,6 +1,6 @@
 {
   "name": "studymate-api",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "小芽学习独立 Serverless API（Hono + TypeScript + Vercel）",

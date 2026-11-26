@@ -23,7 +23,6 @@ import type {
   StudyRepository,
   TaskInput,
   TaskPatch,
-  VerifyInput,
 } from './types';
 
 const QUESTION_IMAGE_BUCKET = 'question-images';
@@ -42,17 +41,26 @@ function clients() {
   return { anon: anonClient, admin: adminClient };
 }
 
+const AUTH_EMAIL_SUFFIX = '@studymate.invalid';
+
+function authEmail(account: string): string {
+  // 使用保留的 .invalid 域名承载 Supabase 邮箱密码身份，不会向真实邮箱发送邮件。
+  return `${account}${AUTH_EMAIL_SUFFIX}`;
+}
+
 function mapAuthUser(user: {
   id: string;
-  phone?: string;
+  email?: string;
   user_metadata?: Record<string, unknown>;
 }): AuthUser {
   const displayName = user.user_metadata?.display_name;
-  // Supabase 的固定测试手机号可能返回不带 + 的 E.164 数字，业务表统一保存标准 E.164。
-  const phone = user.phone ? (user.phone.startsWith('+') ? user.phone : `+${user.phone}`) : '';
+  const metadataAccount = user.user_metadata?.account;
+  const emailAccount = user.email?.endsWith(AUTH_EMAIL_SUFFIX)
+    ? user.email.slice(0, -AUTH_EMAIL_SUFFIX.length)
+    : '';
   return {
     id: user.id,
-    phone,
+    account: typeof metadataAccount === 'string' ? metadataAccount : emailAccount,
     displayName: typeof displayName === 'string' ? displayName : undefined,
   };
 }
@@ -75,55 +83,43 @@ function mapSession(session: {
   };
 }
 
-function throwAuth(error: { message: string; status?: number }, operation: 'login' | 'register' | 'verify' | 'refresh'): never {
+function throwAuth(error: { message: string; status?: number }, operation: 'login' | 'register' | 'refresh'): never {
   if (error.status === 429) {
     throw new AppError(429, 'AUTH_RATE_LIMITED', '请求过于频繁，请稍后再试。');
   }
+  if (operation === 'register' && /already|registered|exists/i.test(error.message)) {
+    throw new AppError(409, 'ACCOUNT_EXISTS', '这个账号已被注册，请换一个账号或直接登录。');
+  }
   const messages = {
-    login: '手机号或密码不正确，或手机号尚未完成验证。',
-    register: '暂时无法注册，请检查手机号或稍后重试。',
-    verify: '验证码不正确或已过期，请重新验证。',
+    login: '账号或密码不正确。',
+    register: '暂时无法注册，请检查账号或稍后重试。',
     refresh: '登录状态已过期，请重新登录。',
   };
   const codes = {
     login: 'INVALID_CREDENTIALS',
     register: 'REGISTRATION_FAILED',
-    verify: 'INVALID_OTP',
     refresh: 'INVALID_REFRESH_TOKEN',
   };
   throw new AppError(operation === 'register' ? 400 : 401, codes[operation], messages[operation]);
 }
 
 class SupabaseAuthService implements AuthService {
-  async register(input: RegisterInput) {
-    const { anon } = clients();
-    const { data, error } = await anon.auth.signUp({
-      phone: input.phone,
+  async register(input: RegisterInput): Promise<AuthSession> {
+    const { admin } = clients();
+    const { error } = await admin.auth.admin.createUser({
+      email: authEmail(input.account),
       password: input.password,
-      options: { data: { display_name: input.displayName } },
+      email_confirm: true,
+      user_metadata: { display_name: input.displayName, account: input.account },
     });
     if (error) throwAuth(error, 'register');
-    if (data.session) {
-      return { requiresVerification: false as const, session: mapSession(data.session) };
-    }
-    return { requiresVerification: true as const, phone: input.phone };
-  }
-
-  async verify(input: VerifyInput) {
-    const { anon } = clients();
-    const { data, error } = await anon.auth.verifyOtp({
-      phone: input.phone,
-      token: input.token,
-      type: 'sms',
-    });
-    if (error) throwAuth(error, 'verify');
-    return mapSession(data.session);
+    return this.login({ account: input.account, password: input.password });
   }
 
   async login(input: LoginInput) {
     const { anon } = clients();
     const { data, error } = await anon.auth.signInWithPassword({
-      phone: input.phone,
+      email: authEmail(input.account),
       password: input.password,
     });
     if (error) throwAuth(error, 'login');
@@ -272,7 +268,7 @@ class SupabaseStudyRepository implements StudyRepository {
   async ensureProfile(user: AuthUser): Promise<AuthUser> {
     const { admin } = clients();
     const { error } = await admin.from('users').upsert(
-      { id: user.id, phone: user.phone, display_name: user.displayName ?? null },
+      { id: user.id, account: user.account, display_name: user.displayName ?? null },
       { onConflict: 'id' },
     );
     if (error) throwDatabase(error);

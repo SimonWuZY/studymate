@@ -15,7 +15,7 @@ import { createSupabaseServices } from './services/supabase';
 import type { AppServices } from './services/types';
 import { validationFailed } from './validation';
 
-const SERVICE_VERSION = '0.2.0';
+const SERVICE_VERSION = '0.3.0';
 
 type CreateAppOptions = {
   allowedOrigins?: string[];

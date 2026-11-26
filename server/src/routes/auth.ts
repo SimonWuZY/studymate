@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { success } from '../http';
 import { requireAuth, type AppEnv } from '../middleware';
-import { loginSchema, refreshSchema, registerSchema, verifySchema } from '../schemas';
+import { loginSchema, refreshSchema, registerSchema } from '../schemas';
 import type { AppServices } from '../services/types';
 import { validationFailed } from '../validation';
 
@@ -10,15 +10,7 @@ export function createAuthRoutes(services: AppServices) {
   const routes = new Hono<AppEnv>();
 
   routes.post('/register', zValidator('json', registerSchema, validationFailed), async (c) => {
-    const result = await services.auth.register(c.req.valid('json'));
-    if (!result.requiresVerification) {
-      await services.db.ensureProfile(result.session.user);
-    }
-    return success(c, result);
-  });
-
-  routes.post('/verify', zValidator('json', verifySchema, validationFailed), async (c) => {
-    const session = await services.auth.verify(c.req.valid('json'));
+    const session = await services.auth.register(c.req.valid('json'));
     const user = await services.db.ensureProfile(session.user);
     return success(c, { session: { ...session, user } });
   });
