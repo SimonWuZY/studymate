@@ -39,7 +39,7 @@ export default function AccountScreen() {
         <View style={styles.notice}>
           <Ionicons name="phone-portrait-outline" size={25} color={colors.primary} />
           <Text style={styles.noticeTitle}>当前为本机模式</Text>
-          <Text style={styles.noticeText}>任务和错题只保存在这台设备。配置 EXPO_PUBLIC_API_URL 并重启 Expo 后，会启用手机号登录、孩子绑定和云端同步。</Text>
+          <Text style={styles.noticeText}>任务和错题只保存在这台设备。配置 EXPO_PUBLIC_API_URL 并重启 Expo 后，会启用账号密码登录、孩子绑定和云端同步。</Text>
         </View>
       ) : (
         <>
@@ -47,7 +47,7 @@ export default function AccountScreen() {
             <View style={styles.avatar}><Ionicons name="person" size={25} color={colors.primaryDark} /></View>
             <View style={styles.profileCopy}>
               <Text style={styles.profileName}>{user?.displayName || '家长／老师'}</Text>
-              <Text style={styles.profilePhone}>{user?.phone}</Text>
+              <Text style={styles.profilePhone}>{user?.account}</Text>
             </View>
             <View style={styles.secure}><Ionicons name="shield-checkmark" size={18} color={colors.primary} /></View>
           </View>

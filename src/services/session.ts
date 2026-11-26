@@ -11,7 +11,9 @@ export async function loadSession(): Promise<AuthSession | null> {
   if (!raw) return null;
   try {
     const session = JSON.parse(raw) as AuthSession;
-    if (!session.accessToken || !session.refreshToken || !session.user?.id) throw new Error('invalid');
+    if (!session.accessToken || !session.refreshToken || !session.user?.id || !session.user.account) {
+      throw new Error('invalid');
+    }
     currentSession = session;
     return session;
   } catch {

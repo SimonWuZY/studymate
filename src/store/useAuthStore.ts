@@ -7,7 +7,7 @@ import {
   saveActiveChildId,
   saveSession,
 } from '../services/session';
-import type { AuthSession, AuthUser, Child, MemberRole, RegisterResult } from '../types';
+import type { AuthSession, AuthUser, Child, MemberRole } from '../types';
 import { useStudyStore } from './useStudyStore';
 
 type AuthStatus = 'loading' | 'unauthenticated' | 'authenticated';
@@ -20,9 +20,8 @@ type AuthState = {
   busy: boolean;
   error: string;
   initialize: () => Promise<void>;
-  login: (phone: string, password: string) => Promise<void>;
-  register: (phone: string, password: string, displayName?: string) => Promise<RegisterResult>;
-  verify: (phone: string, token: string) => Promise<void>;
+  login: (account: string, password: string) => Promise<void>;
+  register: (account: string, password: string, confirmPassword: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   createChild: (name: string, grade?: string) => Promise<Child>;
   bindChild: (childId: string, role: MemberRole) => Promise<Child>;
@@ -51,6 +50,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     status: 'loading',
     user: null,
     children: [],
+    activeChildId: undefined,
     busy: false,
     error: '',
     initialize: async () => {
@@ -78,32 +78,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
         });
       }
     },
-    login: async (phone, password) => {
+    login: async (account, password) => {
       set({ busy: true, error: '' });
       try {
-        const { session } = await authApi.login({ phone, password });
+        const { session } = await authApi.login({ account, password });
         await finishSession(session);
       } catch (error) {
         set({ busy: false, error: errorMessage(error) });
         throw error;
       }
     },
-    register: async (phone, password, displayName) => {
+    register: async (account, password, confirmPassword, displayName) => {
       set({ busy: true, error: '' });
       try {
-        const result = await authApi.register({ phone, password, displayName });
-        if (!result.requiresVerification) await finishSession(result.session);
-        else set({ busy: false });
-        return result;
-      } catch (error) {
-        set({ busy: false, error: errorMessage(error) });
-        throw error;
-      }
-    },
-    verify: async (phone, token) => {
-      set({ busy: true, error: '' });
-      try {
-        const { session } = await authApi.verify({ phone, token });
+        const { session } = await authApi.register({ account, password, confirmPassword, displayName });
         await finishSession(session);
       } catch (error) {
         set({ busy: false, error: errorMessage(error) });
@@ -125,6 +113,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         children: [],
         activeChildId: undefined,
         busy: false,
+        error: '',
       });
     },
     createChild: async (name, grade) => {

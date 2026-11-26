@@ -41,7 +41,7 @@ export type QuestionDraft = Pick<
 
 export type AuthUser = {
   id: string;
-  phone: string;
+  account: string;
   displayName?: string;
 };
 
@@ -63,10 +63,6 @@ export type Child = {
   createdAt: string;
   role: MemberRole;
 };
-
-export type RegisterResult =
-  | { requiresVerification: true; phone: string }
-  | { requiresVerification: false; session: AuthSession };
 
 export type PlannerInput = {
   month: string;

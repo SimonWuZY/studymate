@@ -5,15 +5,15 @@ import { colors } from '../constants/theme';
 import { useAuthStore } from '../store/useAuthStore';
 import { Screen } from './Screen';
 
-type Mode = 'login' | 'register' | 'verify';
+type Mode = 'login' | 'register';
 
 export function AuthScreen() {
-  const { busy, error, login, register, verify, clearError } = useAuthStore();
+  const { busy, error, login, register, clearError } = useAuthStore();
   const [mode, setMode] = useState<Mode>('login');
-  const [phone, setPhone] = useState('');
+  const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [token, setToken] = useState('');
   const [localError, setLocalError] = useState('');
 
   const changeMode = (next: Mode) => {
@@ -24,20 +24,16 @@ export function AuthScreen() {
 
   const submit = async () => {
     setLocalError('');
-    if (!phone.trim()) return setLocalError('请输入手机号。');
-    if (mode !== 'verify' && password.length < 8) return setLocalError('密码至少需要 8 位。');
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_]{2,31}$/.test(account.trim())) {
+      return setLocalError('账号需为 3–32 位字母、数字或下划线，且以字母或数字开头。');
+    }
+    if (password.length < 8) return setLocalError('密码至少需要 8 位。');
+    if (mode === 'register' && password !== confirmPassword) {
+      return setLocalError('两次输入的密码不一致。');
+    }
     try {
-      if (mode === 'login') await login(phone.trim(), password);
-      else if (mode === 'register') {
-        const result = await register(phone.trim(), password, displayName.trim() || undefined);
-        if (result.requiresVerification) {
-          setPhone(result.phone);
-          changeMode('verify');
-        }
-      } else {
-        if (!/^\d{6}$/.test(token)) return setLocalError('请输入 6 位短信验证码。');
-        await verify(phone, token);
-      }
+      if (mode === 'login') await login(account.trim(), password);
+      else await register(account.trim(), password, confirmPassword, displayName.trim() || undefined);
     } catch {
       // 错误信息由认证状态统一展示，表单保留用户输入。
     }
@@ -52,19 +48,17 @@ export function AuthScreen() {
       </View>
 
       <View style={styles.card}>
-        {mode !== 'verify' ? (
-          <View style={styles.tabs}>
-            {(['login', 'register'] as const).map((item) => (
-              <Pressable key={item} accessibilityRole="button" onPress={() => changeMode(item)} style={[styles.tab, mode === item && styles.tabActive]}>
-                <Text style={[styles.tabText, mode === item && styles.tabTextActive]}>{item === 'login' ? '手机号登录' : '注册账号'}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+        <View style={styles.tabs}>
+          {(['login', 'register'] as const).map((item) => (
+            <Pressable key={item} accessibilityRole="button" onPress={() => changeMode(item)} style={[styles.tab, mode === item && styles.tabActive]}>
+              <Text style={[styles.tabText, mode === item && styles.tabTextActive]}>{item === 'login' ? '账号登录' : '注册账号'}</Text>
+            </Pressable>
+          ))}
+        </View>
 
         <View style={styles.heading}>
-          <Text style={styles.title}>{mode === 'verify' ? '验证手机号' : mode === 'login' ? '欢迎回来' : '创建家长／老师账号'}</Text>
-          <Text style={styles.subtitle}>{mode === 'verify' ? `验证码已发送至 ${phone}，完成验证后会自动登录。` : '中国大陆手机号可直接输入，也可以输入带国家区号的号码。'}</Text>
+          <Text style={styles.title}>{mode === 'login' ? '欢迎回来' : '创建家长／老师账号'}</Text>
+          <Text style={styles.subtitle}>账号使用 3–32 位字母、数字或下划线，注册后无需手机或邮箱验证。</Text>
         </View>
 
         {mode === 'register' ? (
@@ -74,30 +68,23 @@ export function AuthScreen() {
           </>
         ) : null}
 
-        {mode !== 'verify' ? (
+        <Text style={styles.label}>账号</Text>
+        <TextInput accessibilityLabel="账号" value={account} onChangeText={setAccount} placeholder="例如：sister_math" placeholderTextColor="#98A29B" autoCapitalize="none" autoCorrect={false} style={styles.input} />
+        <Text style={styles.label}>密码</Text>
+        <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} placeholder="至少 8 位" placeholderTextColor="#98A29B" secureTextEntry style={styles.input} />
+        {mode === 'register' ? (
           <>
-            <Text style={styles.label}>手机号</Text>
-            <TextInput accessibilityLabel="手机号" value={phone} onChangeText={setPhone} placeholder="13800138000" placeholderTextColor="#98A29B" keyboardType="phone-pad" autoCapitalize="none" style={styles.input} />
-            <Text style={styles.label}>密码</Text>
-            <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} placeholder="至少 8 位" placeholderTextColor="#98A29B" secureTextEntry style={styles.input} />
+            <Text style={styles.label}>确认密码</Text>
+            <TextInput accessibilityLabel="确认密码" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="再次输入密码" placeholderTextColor="#98A29B" secureTextEntry style={styles.input} />
           </>
-        ) : (
-          <>
-            <Text style={styles.label}>6 位短信验证码</Text>
-            <TextInput accessibilityLabel="短信验证码" value={token} onChangeText={setToken} placeholder="123456" placeholderTextColor="#98A29B" keyboardType="number-pad" maxLength={6} style={[styles.input, styles.otpInput]} />
-          </>
-        )}
+        ) : null}
 
         {localError || error ? <Text accessibilityRole="alert" style={styles.error}>{localError || error}</Text> : null}
 
-        <Pressable accessibilityRole="button" accessibilityLabel={mode === 'verify' ? '完成验证' : mode === 'login' ? '登录' : '发送注册验证码'} disabled={busy} onPress={submit} style={[styles.primary, busy && styles.disabled]}>
-          {busy ? <ActivityIndicator color={colors.white} /> : <Ionicons name={mode === 'verify' ? 'checkmark' : 'arrow-forward'} size={19} color={colors.white} />}
-          <Text style={styles.primaryText}>{busy ? '请稍候…' : mode === 'verify' ? '完成验证并登录' : mode === 'login' ? '登录并进入小芽' : '发送验证码'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={mode === 'login' ? '登录' : '注册'} disabled={busy} onPress={submit} style={[styles.primary, busy && styles.disabled]}>
+          {busy ? <ActivityIndicator color={colors.white} /> : <Ionicons name={mode === 'login' ? 'arrow-forward' : 'person-add'} size={19} color={colors.white} />}
+          <Text style={styles.primaryText}>{busy ? '请稍候…' : mode === 'login' ? '登录并进入小芽' : '注册并进入小芽'}</Text>
         </Pressable>
-
-        {mode === 'verify' ? (
-          <Pressable onPress={() => changeMode('register')} style={styles.secondary}><Text style={styles.secondaryText}>返回修改手机号</Text></Pressable>
-        ) : null}
       </View>
 
       <View style={styles.security}>
@@ -124,12 +111,9 @@ const styles = StyleSheet.create({
   subtitle: { color: colors.muted, fontSize: 12, lineHeight: 19 },
   label: { color: colors.text, fontSize: 12, fontWeight: '700' },
   input: { minHeight: 48, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, color: colors.text, fontSize: 15 },
-  otpInput: { letterSpacing: 8, textAlign: 'center', fontSize: 20, fontWeight: '700' },
   error: { color: colors.danger, fontSize: 12, lineHeight: 18 },
   primary: { minHeight: 50, marginTop: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 13, backgroundColor: colors.primary },
   primaryText: { color: colors.white, fontSize: 14, fontWeight: '800' },
-  secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   disabled: { opacity: 0.55 },
   security: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingHorizontal: 8 },
   securityText: { flex: 1, color: colors.muted, fontSize: 11, lineHeight: 18 },

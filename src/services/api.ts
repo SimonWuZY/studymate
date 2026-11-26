@@ -5,7 +5,6 @@ import type {
   MemberRole,
   Question,
   QuestionDraft,
-  RegisterResult,
   SimilarQuestion,
   Task,
   TaskDraft,
@@ -98,11 +97,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 export const authApi = {
-  register: (input: { phone: string; password: string; displayName?: string }) =>
-    request<RegisterResult>('/v1/auth/register', { method: 'POST', body: input, auth: false }),
-  verify: (input: { phone: string; token: string }) =>
-    request<{ session: AuthSession }>('/v1/auth/verify', { method: 'POST', body: input, auth: false }),
-  login: (input: { phone: string; password: string }) =>
+  register: (input: { account: string; password: string; confirmPassword: string; displayName?: string }) =>
+    request<{ session: AuthSession }>('/v1/auth/register', { method: 'POST', body: input, auth: false }),
+  login: (input: { account: string; password: string }) =>
     request<{ session: AuthSession }>('/v1/auth/login', { method: 'POST', body: input, auth: false }),
   me: () => request<{ user: AuthUser; children: Child[] }>('/v1/auth/me'),
   logout: () => request<{ loggedOut: boolean }>('/v1/auth/logout', { method: 'POST' }),
