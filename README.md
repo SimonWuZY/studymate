@@ -92,14 +92,14 @@ EXPO_PUBLIC_API_URL=http://localhost:3001
 
 - Apple Developer Program 会员可用，并能登录 App Store Connect。
 - 已运行 `npx eas-cli@latest login`，且当前账号拥有 `studymate-simonwuzy` 组织权限。
-- `https://studymate-api.vercel.app/health` 可访问，真实注册、登录及业务验收已通过。
+- `https://studymate-api-two.vercel.app/health` 可访问，真实注册、登录及业务验收已通过。
 - EAS Production 环境中的 `EXPO_PUBLIC_API_URL` 指向公开 HTTPS 后端。当前值可用以下命令核对或更新：
 
 ```bash
 npx eas-cli@latest env:list production
 npx eas-cli@latest env:set production \
   --name EXPO_PUBLIC_API_URL \
-  --value https://studymate-api.vercel.app \
+  --value https://studymate-api-two.vercel.app \
   --visibility plaintext \
   --non-interactive
 ```
@@ -110,7 +110,7 @@ npx eas-cli@latest env:set production \
 npm run typecheck
 npm run lint
 APP_VARIANT=production \
-EXPO_PUBLIC_API_URL=https://studymate-api.vercel.app \
+EXPO_PUBLIC_API_URL=https://studymate-api-two.vercel.app \
 npx expo export --platform ios
 
 npm run build:ios:production
