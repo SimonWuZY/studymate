@@ -10,8 +10,8 @@ import type {
   Subject,
   Task,
   TaskSource,
-} from '../domain';
-import { AppError, requireSupabaseConfiguration } from '../errors';
+} from '../domain.js';
+import { AppError, requireSupabaseConfiguration } from '../errors.js';
 import type {
   AppServices,
   AuthService,
@@ -24,7 +24,7 @@ import type {
   StudyRepository,
   TaskInput,
   TaskPatch,
-} from './types';
+} from './types.js';
 
 const QUESTION_IMAGE_BUCKET = 'question-images';
 

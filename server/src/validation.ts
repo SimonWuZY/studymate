@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { failure } from './http';
+import { failure } from './http.js';
 
 export function validationFailed(result: { success: boolean; error?: { issues: unknown } }, c: Context) {
   if (!result.success) {

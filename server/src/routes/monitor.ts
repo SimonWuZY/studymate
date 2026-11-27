@@ -8,13 +8,13 @@ import type {
   MonitorTotals,
   Question,
   Task,
-} from '../domain';
-import { AppError } from '../errors';
-import { success } from '../http';
-import { requireAuth, type AppEnv } from '../middleware';
-import { monitorQuerySchema } from '../schemas';
-import type { AppServices } from '../services/types';
-import { validationFailed } from '../validation';
+} from '../domain.js';
+import { AppError } from '../errors.js';
+import { success } from '../http.js';
+import { requireAuth, type AppEnv } from '../middleware.js';
+import { monitorQuerySchema } from '../schemas.js';
+import type { AppServices } from '../services/types.js';
+import { validationFailed } from '../validation.js';
 
 const EMPTY_TOTALS: MonitorTotals = {
   totalTasks: 0,

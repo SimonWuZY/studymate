@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { serve } from '@hono/node-server';
-import { getPort } from './config';
-import app from './index';
+import { getPort } from './config.js';
+import app from './index.js';
 
 const port = getPort();
 

@@ -4,17 +4,17 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
-import { getAllowedOrigins } from './config';
-import { AppError, hasSupabaseConfiguration } from './errors';
-import { failure, success } from './http';
-import type { AppEnv } from './middleware';
-import { createAuthRoutes } from './routes/auth';
-import { createChildRoutes } from './routes/children';
-import { createMonitorRoutes } from './routes/monitor';
-import { similarQuestionInputSchema } from './schemas';
-import { createSupabaseServices } from './services/supabase';
-import type { AppServices } from './services/types';
-import { validationFailed } from './validation';
+import { getAllowedOrigins } from './config.js';
+import { AppError, hasSupabaseConfiguration } from './errors.js';
+import { failure, success } from './http.js';
+import type { AppEnv } from './middleware.js';
+import { createAuthRoutes } from './routes/auth.js';
+import { createChildRoutes } from './routes/children.js';
+import { createMonitorRoutes } from './routes/monitor.js';
+import { similarQuestionInputSchema } from './schemas.js';
+import { createSupabaseServices } from './services/supabase.js';
+import type { AppServices } from './services/types.js';
+import { validationFailed } from './validation.js';
 
 const SERVICE_VERSION = '0.3.0';
 

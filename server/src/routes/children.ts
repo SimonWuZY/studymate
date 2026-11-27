@@ -1,8 +1,8 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono, type Context } from 'hono';
-import { AppError } from '../errors';
-import { failure, success } from '../http';
-import { requireAuth, requireChild, type AppEnv } from '../middleware';
+import { AppError } from '../errors.js';
+import { failure, success } from '../http.js';
+import { requireAuth, requireChild, type AppEnv } from '../middleware.js';
 import {
   bindChildSchema,
   bulkTasksSchema,
@@ -16,9 +16,9 @@ import {
   taskPatchSchema,
   taskQuerySchema,
   uuidSchema,
-} from '../schemas';
-import type { AppServices } from '../services/types';
-import { validationFailed } from '../validation';
+} from '../schemas.js';
+import type { AppServices } from '../services/types.js';
+import { validationFailed } from '../validation.js';
 
 function routeId(c: Context, name: string): string {
   const result = uuidSchema.safeParse(c.req.param(name));

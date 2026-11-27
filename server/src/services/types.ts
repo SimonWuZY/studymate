@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { AuthSession, AuthUser, Child, ImageUploadTarget, Membership, Question, Task } from '../domain';
+import type { AuthSession, AuthUser, Child, ImageUploadTarget, Membership, Question, Task } from '../domain.js';
 import type {
   bindChildSchema,
   createChildSchema,
@@ -9,7 +9,7 @@ import type {
   registerSchema,
   taskInputSchema,
   taskPatchSchema,
-} from '../schemas';
+} from '../schemas.js';
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

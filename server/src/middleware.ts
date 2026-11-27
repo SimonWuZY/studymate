@@ -1,8 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
-import { AppError } from './errors';
-import type { AuthUser, Membership } from './domain';
-import { uuidSchema } from './schemas';
-import type { AppServices } from './services/types';
+import { AppError } from './errors.js';
+import type { AuthUser, Membership } from './domain.js';
+import { uuidSchema } from './schemas.js';
+import type { AppServices } from './services/types.js';
 
 export type AppVariables = {
   authUser: AuthUser;

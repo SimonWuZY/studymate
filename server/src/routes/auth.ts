@@ -1,10 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { success } from '../http';
-import { requireAuth, type AppEnv } from '../middleware';
-import { loginSchema, refreshSchema, registerSchema } from '../schemas';
-import type { AppServices } from '../services/types';
-import { validationFailed } from '../validation';
+import { success } from '../http.js';
+import { requireAuth, type AppEnv } from '../middleware.js';
+import { loginSchema, refreshSchema, registerSchema } from '../schemas.js';
+import type { AppServices } from '../services/types.js';
+import { validationFailed } from '../validation.js';
 
 export function createAuthRoutes(services: AppServices) {
   const routes = new Hono<AppEnv>();
