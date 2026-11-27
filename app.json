@@ -11,7 +11,10 @@
     "backgroundColor": "#F5F7F2",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sprout.study"
+      "bundleIdentifier": "com.sprout.study",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -47,6 +50,18 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "appVariant": "development",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9f9b6579-1bb5-4f92-b6dd-d1eba9f326cc"
+      }
+    },
+    "owner": "studymate-simonwuzy"
   }
 }
