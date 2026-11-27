@@ -1,6 +1,4 @@
-import { createApp } from './app.js';
+import app from './app.js';
 
-// Hono 在 Vercel 上零配置运行：默认导出即可由 Vercel Functions 接管。
-const app = createApp();
-
+// 本地 Node 服务与 Vercel 共用同一个应用实例。
 export default app;

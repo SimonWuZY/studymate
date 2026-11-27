@@ -104,3 +104,8 @@ export function createApp(options: CreateAppOptions = {}) {
 
   return app;
 }
+
+// Vercel 的 Hono 构建器直接加载 src/app.ts，并要求默认导出应用实例。
+const app = createApp();
+
+export default app;
