@@ -84,6 +84,47 @@ EXPO_PUBLIC_API_URL=http://localhost:3001
 
 重启 Expo 后会显示账号登录页。Supabase 项目创建、SQL 迁移和 Vercel 部署的完整步骤见 `server/README.md`。
 
+## iOS TestFlight 发布
+
+当前客户端已关联 Expo 项目 `sprout-study-app`，iOS Bundle ID 为 `com.sprout.study`。`production` profile 使用远程版本号和自动递增 build number；其他 iPhone 通过 TestFlight 安装，不需要各自配置开发者证书。
+
+发布前必须满足：
+
+- Apple Developer Program 会员可用，并能登录 App Store Connect。
+- 已运行 `npx eas-cli@latest login`，且当前账号拥有 `studymate-simonwuzy` 组织权限。
+- `https://studymate-api.vercel.app/health` 可访问，真实注册、登录及业务验收已通过。
+- EAS Production 环境中的 `EXPO_PUBLIC_API_URL` 指向公开 HTTPS 后端。当前值可用以下命令核对或更新：
+
+```bash
+npx eas-cli@latest env:list production
+npx eas-cli@latest env:set production \
+  --name EXPO_PUBLIC_API_URL \
+  --value https://studymate-api.vercel.app \
+  --visibility plaintext \
+  --non-interactive
+```
+
+构建并提交：
+
+```bash
+npm run typecheck
+npm run lint
+APP_VARIANT=production \
+EXPO_PUBLIC_API_URL=https://studymate-api.vercel.app \
+npx expo export --platform ios
+
+npm run build:ios:production
+npm run submit:ios
+```
+
+首次提交时，在 App Store Connect 创建同名 App 并选择上述 Bundle ID；按 EAS 提示完成 Apple 登录或配置 App Store Connect API Key。证书和 provisioning profile 可由 EAS 管理。
+
+构建处理完成后，在 App Store Connect 的 **TestFlight** 中添加构建：
+
+- 内部测试员最多 100 人，适合家庭成员和开发团队，无需 Beta App Review。
+- 外部测试员需要提交 Beta App Review；每个构建有效期为 90 天。
+- 测试者在 iPhone 安装 TestFlight、接受邀请后即可安装和更新本应用。TestFlight 不等于公开 App Store 上架。
+
 ## 检查
 
 ```bash
